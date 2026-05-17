@@ -1,0 +1,3236 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#FF6B2C">
+<title>Gonceng v12 — Ride Sharing Pelajar SMAN 1 Widodaren</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Poppins:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+
+<style>
+/* ============================================================
+   🟢 CSS — VARIABEL GLOBAL (CSS Custom Properties)
+   Ubah nilai di sini untuk mengubah tampilan seluruh aplikasi.
+   Cukup edit di satu tempat, berlaku di mana saja.
+============================================================ */
+:root {
+  --primary: #FF6B2C;
+  --primary-light: #FF8C55;
+  --primary-dark: #E55A1F;
+  --secondary: #1E3A5F;
+  --secondary-light: #2A5080;
+  --accent: #FFD166;
+  --success: #06D6A0;
+  --danger: #EF476F;
+  --bg: #F5F7FA;
+  --surface: #FFFFFF;
+  --surface2: #F0F3F7;
+  --text: #1A1A2E;
+  --text-muted: #7A8499;
+  --border: #E2E8F0;
+  --shadow-sm: 0 2px 8px rgba(0,0,0,0.08);
+  --shadow-md: 0 4px 20px rgba(0,0,0,0.12);
+  --shadow-lg: 0 8px 40px rgba(0,0,0,0.16);
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+  --font-main: 'Nunito', sans-serif;
+  --font-heading: 'Poppins', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --nav-height: 68px;
+  --sidebar-width: 240px;
+  --ads-height: 10vh;  /* 10% tinggi layar — responsif */
+  --promo-space-height: 10vh; /* space pengganti promo banner */
+  --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+:root.driver-mode {
+  --primary: #1E90FF;
+  --primary-light: #42A8FF;
+  --primary-dark: #0D6EBD;
+  --secondary: #0D47A1;
+}
+
+/* ============================================================
+   🟢 CSS — RESET & BASE
+   Menghapus style default browser agar tampilan konsisten
+   di semua perangkat (HP, tablet, PC).
+============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  font-family: var(--font-main);
+  background: var(--bg);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+}
+button { font-family: var(--font-main); cursor: pointer; border: none; outline: none; }
+input, select, textarea { font-family: var(--font-main); outline: none; border: none; }
+a { text-decoration: none; color: inherit; }
+
+/* ============================================================
+   🟢 CSS — ANIMASI
+   Definisi @keyframes untuk animasi seperti fadeUp, spin, dll.
+   Dipakai dengan: animation: namaAnimasi durasi easing;
+============================================================ */
+@keyframes fadeUp { from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)} }
+@keyframes fadeIn { from{opacity:0}to{opacity:1} }
+@keyframes slideRight { from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:translateX(0)} }
+@keyframes slideLeft { from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:translateX(0)} }
+@keyframes pulse { 0%,100%{transform:scale(1)}50%{transform:scale(1.05)} }
+@keyframes spin { to{transform:rotate(360deg)} }
+@keyframes pingRipple { 0%{transform:scale(1);opacity:1}100%{transform:scale(2.5);opacity:0} }
+@keyframes blobFloat { 0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-20px) rotate(3deg)} }
+@keyframes shimmer { 0%{background-position:-200% 0}100%{background-position:200% 0} }
+@keyframes bounceIn { 0%{transform:scale(0.3);opacity:0}50%{transform:scale(1.05)}70%{transform:scale(0.9)}100%{transform:scale(1);opacity:1} }
+@keyframes adSlide { 0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:translateY(0)} }
+@keyframes alarmPulse { 0%,100%{box-shadow:0 0 0 0 rgba(239,71,111,0.4)}70%{box-shadow:0 0 0 10px rgba(239,71,111,0)} }
+
+/* ============================================================
+   APP SHELL
+============================================================ */
+#app { width:100vw; height:100dvh; position:relative; overflow:hidden; display:flex; }
+
+/* Sidebar — desktop */
+#sidebar {
+  display:none; width:var(--sidebar-width); min-height:100dvh;
+  background:var(--secondary); flex-direction:column; padding:0;
+  z-index:100; flex-shrink:0; transition:var(--transition);
+}
+#sidebar-logo {
+  padding:28px 20px 20px; display:flex; align-items:center; gap:12px;
+  border-bottom:1px solid rgba(255,255,255,0.1);
+}
+#sidebar-logo .logo-icon { width:44px; height:44px; background:var(--primary); border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0; }
+#sidebar-logo .logo-text { color:white; }
+#sidebar-logo .logo-text h3 { font-family:var(--font-heading); font-size:18px; font-weight:700; line-height:1; }
+#sidebar-logo .logo-text span { font-size:11px; color:rgba(255,255,255,0.5); font-weight:500; }
+#sidebar-user { padding:16px 20px; display:flex; align-items:center; gap:10px; border-bottom:1px solid rgba(255,255,255,0.08); }
+#sidebar-user .su-avatar { width:36px; height:36px; background:var(--primary); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0; }
+#sidebar-user .su-info { flex:1; min-width:0; }
+#sidebar-user .su-name { color:white; font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#sidebar-user .su-class { color:rgba(255,255,255,0.5); font-size:11px; }
+#sidebar-nav { flex:1; padding:12px 0; overflow-y:auto; }
+.sidebar-nav-item {
+  display:flex; align-items:center; gap:12px;
+  padding:12px 20px; color:rgba(255,255,255,0.55);
+  font-size:14px; font-weight:600; cursor:pointer;
+  transition:var(--transition); position:relative;
+}
+.sidebar-nav-item:hover { color:white; background:rgba(255,255,255,0.07); }
+.sidebar-nav-item.active { color:white; background:rgba(255,255,255,0.12); }
+.sidebar-nav-item.active::before { content:''; position:absolute; left:0; top:50%; transform:translateY(-50%); width:4px; height:60%; background:var(--primary); border-radius:0 4px 4px 0; }
+.sidebar-nav-item .nav-icon { font-size:18px; width:22px; text-align:center; }
+#sidebar-bottom { padding:16px 20px; border-top:1px solid rgba(255,255,255,0.08); }
+.sidebar-mode-badge {
+  background:rgba(255,255,255,0.1); border-radius:8px; padding:8px 12px;
+  color:rgba(255,255,255,0.7); font-size:12px; font-weight:600;
+  display:flex; align-items:center; gap:8px; cursor:pointer; transition:var(--transition);
+}
+.sidebar-mode-badge:hover { background:rgba(255,255,255,0.18); color:white; }
+
+#main-content { flex:1; height:100dvh; overflow:hidden; position:relative; display:flex; flex-direction:column; }
+
+/* ============================================================
+   BOTTOM NAV
+============================================================ */
+#bottom-nav {
+  position:fixed; bottom:0; left:0; right:0;
+  height:var(--nav-height); background:var(--surface);
+  border-top:1px solid var(--border); display:none;
+  z-index:200; padding-bottom:env(safe-area-inset-bottom,0);
+  box-shadow:0 -4px 20px rgba(0,0,0,0.08);
+}
+.bnav-item { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; cursor:pointer; color:var(--text-muted); transition:var(--transition); position:relative; }
+.bnav-item.active { color:var(--primary); }
+.bnav-item .bnav-icon { font-size:22px; transition:var(--transition); }
+.bnav-item .bnav-label { font-size:10px; font-weight:700; letter-spacing:0.3px; }
+.bnav-item.active .bnav-icon { transform:translateY(-2px); }
+.bnav-dot { position:absolute; top:10px; right:calc(50% - 16px); width:7px; height:7px; background:var(--danger); border-radius:50%; border:2px solid white; }
+
+/* ============================================================
+   SCREENS
+============================================================ */
+.screen { position:absolute; inset:0; width:100%; height:100%; display:none; flex-direction:column; overflow-y:auto; overflow-x:hidden; background:var(--bg); z-index:1; }
+.screen.active { display:flex; animation:slideLeft 0.35s cubic-bezier(0.4,0,0.2,1); }
+.screen.slide-back.active { animation:slideRight 0.35s cubic-bezier(0.4,0,0.2,1); }
+.screen.has-nav { padding-bottom:var(--nav-height); }
+
+/* ============================================================
+   SPLASH SCREEN
+============================================================ */
+#screen-splash {
+  background:linear-gradient(135deg,var(--secondary) 0%,#0A1628 100%);
+  align-items:center; justify-content:center; overflow:hidden;
+  z-index:9990; /* Pastikan di atas bottom-nav (z-index:200) */
+}
+.splash-blob { position:absolute; border-radius:50%; opacity:0.12; animation:blobFloat 6s ease-in-out infinite; }
+.splash-blob.b1 { width:300px; height:300px; background:var(--primary); top:-100px; right:-80px; }
+.splash-blob.b2 { width:200px; height:200px; background:#FFD166; bottom:-60px; left:-40px; animation-delay:2s; }
+.splash-blob.b3 { width:150px; height:150px; background:var(--primary); bottom:100px; right:20px; animation-delay:4s; }
+.splash-content { text-align:center; z-index:1; animation:fadeUp 0.8s ease; }
+.splash-logo-wrap { width:100px; height:100px; background:var(--primary); border-radius:28px; margin:0 auto 24px; display:flex; align-items:center; justify-content:center; font-size:52px; box-shadow:0 20px 60px rgba(255,107,44,0.5); animation:bounceIn 1s cubic-bezier(0.4,0,0.2,1) 0.2s both; }
+.splash-title { font-family:var(--font-heading); font-size:40px; font-weight:700; color:white; letter-spacing:-1px; animation:fadeUp 0.6s ease 0.4s both; }
+.splash-title span { color:var(--primary); }
+.splash-tagline { color:rgba(255,255,255,0.5); font-size:14px; font-weight:500; margin-top:8px; animation:fadeUp 0.6s ease 0.5s both; }
+.splash-version { color:rgba(255,255,255,0.3); font-size:11px; margin-top:4px; font-family:var(--font-mono); }
+.splash-spinner { width:36px; height:36px; border:3px solid rgba(255,255,255,0.15); border-top-color:var(--primary); border-radius:50%; animation:spin 0.8s linear infinite; margin:40px auto 0; }
+
+/* ============================================================
+   ONBOARDING
+============================================================ */
+#screen-onboard { background:linear-gradient(160deg,var(--secondary) 0%,#0A1628 60%,var(--secondary) 100%); align-items:center; justify-content:center; padding:24px; overflow:hidden; z-index:9990; }
+.onboard-slides { width:100%; max-width:360px; text-align:center; }
+.onboard-emoji { font-size:72px; margin-bottom:20px; animation:blobFloat 4s ease-in-out infinite; }
+.onboard-title { font-family:var(--font-heading); font-size:28px; font-weight:700; color:white; margin-bottom:12px; line-height:1.2; }
+.onboard-title em { color:var(--primary); font-style:normal; }
+.onboard-desc { color:rgba(255,255,255,0.6); font-size:15px; line-height:1.6; }
+.onboard-dots { display:flex; gap:8px; justify-content:center; margin:28px 0; }
+.onboard-dot { width:8px; height:8px; border-radius:4px; background:rgba(255,255,255,0.2); transition:var(--transition); }
+.onboard-dot.active { width:24px; background:var(--primary); }
+.btn-onboard-next { width:100%; padding:16px; border-radius:var(--radius-lg); background:var(--primary); color:white; font-size:16px; font-weight:700; cursor:pointer; transition:var(--transition); box-shadow:0 8px 24px rgba(255,107,44,0.4); }
+.btn-onboard-next:hover { transform:translateY(-2px); }
+.btn-onboard-skip { display:block; margin-top:14px; color:rgba(255,255,255,0.4); font-size:13px; font-weight:600; cursor:pointer; background:none; transition:var(--transition); padding:4px; }
+.btn-onboard-skip:hover { color:rgba(255,255,255,0.7); }
+
+/* ============================================================
+   AUTH SCREEN v12 (Email/Password/Google)
+============================================================ */
+#screen-auth { background:linear-gradient(160deg,var(--secondary) 0%,#0A1628 50%,#12243A 100%); align-items:center; justify-content:center; padding:24px; overflow-y:auto; }
+.auth-card { width:100%; max-width:420px; background:var(--surface); border-radius:var(--radius-xl); padding:32px 28px; box-shadow:var(--shadow-lg); animation:fadeUp 0.5s ease; }
+.auth-header { text-align:center; margin-bottom:24px; }
+.auth-header .auth-logo { font-size:40px; margin-bottom:10px; }
+.auth-header h2 { font-family:var(--font-heading); font-size:22px; font-weight:700; color:var(--text); }
+.auth-header p { color:var(--text-muted); font-size:13px; margin-top:4px; }
+.auth-school-badge { display:inline-flex; align-items:center; gap:6px; background:rgba(255,107,44,0.1); color:var(--primary); font-size:11px; font-weight:700; padding:4px 12px; border-radius:100px; margin-top:8px; }
+
+.auth-tabs { display:flex; background:var(--surface2); border-radius:var(--radius-md); padding:4px; gap:4px; margin-bottom:22px; }
+.auth-tab { flex:1; padding:10px; border-radius:var(--radius-sm); font-size:13px; font-weight:700; cursor:pointer; background:transparent; color:var(--text-muted); transition:var(--transition); }
+.auth-tab.active { background:var(--surface); color:var(--primary); box-shadow:var(--shadow-sm); }
+
+.form-group { margin-bottom:14px; }
+.form-label { display:block; font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px; }
+.form-input { width:100%; padding:13px 16px; border:2px solid var(--border); border-radius:var(--radius-md); font-size:15px; font-weight:600; color:var(--text); background:var(--surface); transition:var(--transition); -webkit-appearance:none; }
+.form-input:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(255,107,44,0.1); }
+.form-input-eye { position:relative; }
+.form-input-eye input { padding-right:48px; }
+.eye-btn { position:absolute; right:14px; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; font-size:18px; color:var(--text-muted); padding:4px; }
+.form-select { width:100%; padding:13px 16px; border:2px solid var(--border); border-radius:var(--radius-md); font-size:15px; font-weight:600; color:var(--text); background:var(--surface); cursor:pointer; -webkit-appearance:none; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237A8499' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 16px center; transition:var(--transition); }
+.form-select:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(255,107,44,0.1); outline:none; }
+.form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+
+.btn-primary { width:100%; padding:15px; border-radius:var(--radius-lg); background:var(--primary); color:white; font-size:15px; font-weight:800; cursor:pointer; transition:var(--transition); letter-spacing:0.3px; box-shadow:0 6px 20px rgba(255,107,44,0.35); }
+.btn-primary:hover { transform:translateY(-2px); box-shadow:0 10px 28px rgba(255,107,44,0.45); }
+.btn-primary:active { transform:translateY(0); }
+.btn-primary:disabled { opacity:0.6; cursor:not-allowed; transform:none; }
+.btn-secondary { width:100%; padding:15px; border-radius:var(--radius-lg); background:var(--surface2); color:var(--text); font-size:15px; font-weight:700; cursor:pointer; transition:var(--transition); }
+.btn-secondary:hover { background:var(--border); }
+
+/* Google Sign-In Button */
+.btn-google {
+  width:100%; padding:14px; border-radius:var(--radius-lg);
+  background:white; color:#333; font-size:14px; font-weight:700;
+  cursor:pointer; transition:var(--transition);
+  border:2px solid var(--border); display:flex; align-items:center; justify-content:center; gap:10px;
+  box-shadow:var(--shadow-sm);
+}
+.btn-google:hover { border-color:#4285F4; box-shadow:0 4px 16px rgba(66,133,244,0.2); transform:translateY(-1px); }
+.btn-google svg { width:20px; height:20px; flex-shrink:0; }
+
+.auth-divider { display:flex; align-items:center; gap:12px; margin:16px 0; }
+.auth-divider::before,.auth-divider::after { content:''; flex:1; height:1px; background:var(--border); }
+.auth-divider span { color:var(--text-muted); font-size:12px; font-weight:700; }
+
+.auth-link { text-align:center; font-size:13px; color:var(--text-muted); margin-top:14px; }
+.auth-link span { color:var(--primary); font-weight:700; cursor:pointer; }
+
+/* Google Completion Form */
+#panel-google-complete { animation:fadeUp 0.4s ease; }
+.google-user-preview { display:flex; align-items:center; gap:12px; background:var(--surface2); border-radius:var(--radius-md); padding:14px; margin-bottom:18px; }
+.google-user-preview .gu-avatar { width:44px; height:44px; border-radius:50%; background:var(--primary); display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; overflow:hidden; }
+.google-user-preview .gu-avatar img { width:100%; height:100%; object-fit:cover; border-radius:50%; }
+.google-user-preview .gu-info { flex:1; }
+.google-user-preview .gu-name { font-size:14px; font-weight:700; color:var(--text); }
+.google-user-preview .gu-email { font-size:12px; color:var(--text-muted); }
+
+/* ============================================================
+   ADS BANNER — 20% layar, responsif, non-blocking
+============================================================ */
+.ads-banner-container {
+  width:100%; height:var(--ads-height);
+  background:var(--surface2); border-top:1px solid var(--border);
+  display:flex; align-items:center; justify-content:center;
+  overflow:hidden; flex-shrink:0; position:relative;
+  animation:adSlide 0.6s ease;
+}
+.ads-banner-inner {
+  width:100%; height:100%;
+  display:flex; align-items:center; justify-content:center;
+  position:relative;
+}
+/* Placeholder AdSense / AdMob slot */
+.ads-placeholder {
+  width:100%; height:100%; display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(90deg, #f0f3f7, #e8ecf2, #f0f3f7);
+  background-size:200% 100%; animation:shimmer 2s linear infinite;
+  font-size:12px; color:var(--text-muted); font-weight:600;
+  letter-spacing:0.5px;
+}
+.ads-close-btn {
+  position:absolute; top:4px; right:8px;
+  background:rgba(0,0,0,0.1); border:none; border-radius:50%;
+  width:20px; height:20px; font-size:10px; cursor:pointer;
+  color:var(--text-muted); display:flex; align-items:center; justify-content:center;
+  transition:var(--transition); z-index:5;
+}
+.ads-close-btn:hover { background:rgba(0,0,0,0.2); }
+
+/* ── Custom Ads Content (bisa diisi dari DB/manual) ── */
+.ads-custom-content {
+  width:100%; height:100%; display:flex; align-items:center; justify-content:center;
+  padding:6px 12px; position:relative; overflow:hidden;
+}
+.ads-custom-img {
+  width:100%; height:100%; object-fit:contain; border-radius:var(--radius-sm);
+  cursor:pointer; transition:var(--transition);
+}
+.ads-custom-img:hover { opacity:0.92; transform:scale(1.01); }
+.ads-custom-text {
+  width:100%; height:100%; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:4px;
+  padding:8px; cursor:pointer; text-align:center;
+}
+.ads-custom-text .act-title { font-size:13px; font-weight:800; color:var(--text); line-height:1.2; }
+.ads-custom-text .act-sub   { font-size:11px; color:var(--text-muted); font-weight:600; }
+.ads-custom-text .act-cta   { font-size:10px; font-weight:800; color:var(--primary); text-transform:uppercase; letter-spacing:0.5px; }
+
+/* ── Promo Space (pengganti promo banner yang dihapus, 10% halaman) ── */
+.promo-space {
+  width:100%; height:var(--promo-space-height);
+  min-height:60px; max-height:120px;
+  margin:0 16px; width:calc(100% - 32px);
+  border-radius:var(--radius-lg); overflow:hidden;
+  position:relative; animation:adSlide 0.5s ease 0.45s both;
+  flex-shrink:0;
+}
+.promo-space-inner {
+  width:100%; height:100%; display:flex; align-items:center;
+  justify-content:center; position:relative;
+}
+/* Slot AdSense/AdMob — aktifkan saat live */
+.ads-adsense-slot { display:none; width:100%; height:100%; }
+/* Responsif */
+@media (min-width:768px) {
+  :root { --ads-height: 10vh; --promo-space-height: 10vh; }
+  .ads-banner-container { border-radius:var(--radius-md); margin:0 8px; width:calc(100% - 16px); }
+}
+@media (min-width:1024px) {
+  :root { --ads-height: 10vh; --promo-space-height: 10vh; }
+}
+
+/* ============================================================
+   HOME SCREEN
+============================================================ */
+#screen-home { background:var(--bg); }
+.home-header { background:linear-gradient(135deg,var(--secondary) 0%,#122A4A 100%); padding:20px 20px 60px; position:relative; overflow:hidden; }
+.home-header-blob { position:absolute; border-radius:50%; opacity:0.08; }
+.home-header-blob.hb1 { width:200px; height:200px; background:var(--primary); top:-60px; right:-40px; }
+.home-header-blob.hb2 { width:120px; height:120px; background:var(--accent); bottom:0; left:20px; }
+.home-top-bar { display:flex; align-items:center; justify-content:space-between; position:relative; z-index:1; }
+.home-greeting .hi-text { color:rgba(255,255,255,0.6); font-size:13px; font-weight:600; }
+.home-greeting .hi-name { color:white; font-size:20px; font-weight:800; line-height:1.1; }
+.home-greeting .hi-school { color:rgba(255,255,255,0.5); font-size:12px; margin-top:2px; }
+.notif-btn { width:40px; height:40px; border-radius:12px; background:rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:center; font-size:18px; cursor:pointer; position:relative; }
+.notif-badge { position:absolute; top:6px; right:6px; width:8px; height:8px; background:var(--danger); border-radius:50%; border:2px solid transparent; }
+.home-card { margin:-40px 16px 0; background:var(--surface); border-radius:var(--radius-xl); padding:20px; box-shadow:var(--shadow-md); position:relative; z-index:2; animation:fadeUp 0.5s ease 0.2s both; }
+.home-card-title { font-size:13px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+.quick-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.qa-btn { display:flex; flex-direction:column; align-items:center; gap:8px; padding:16px 8px; border-radius:var(--radius-md); background:var(--surface2); cursor:pointer; transition:var(--transition); border:2px solid transparent; }
+.qa-btn:hover { border-color:var(--primary); background:rgba(255,107,44,0.05); transform:translateY(-2px); }
+.qa-btn .qa-icon { font-size:28px; }
+.qa-btn .qa-label { font-size:11px; font-weight:700; color:var(--text); text-align:center; line-height:1.2; }
+.home-section { padding:20px 16px 0; animation:fadeUp 0.5s ease 0.35s both; }
+.home-section-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+.home-section-title { font-size:16px; font-weight:800; color:var(--text); }
+.home-section-link { font-size:12px; font-weight:700; color:var(--primary); cursor:pointer; }
+.trip-card { background:var(--surface); border-radius:var(--radius-md); padding:16px; margin-bottom:10px; box-shadow:var(--shadow-sm); display:flex; align-items:center; gap:14px; cursor:pointer; transition:var(--transition); }
+.trip-card:hover { box-shadow:var(--shadow-md); transform:translateY(-1px); }
+.trip-icon { width:44px; height:44px; border-radius:var(--radius-sm); display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; }
+.trip-icon.to-school { background:rgba(255,107,44,0.1); }
+.trip-icon.to-home { background:rgba(6,214,160,0.1); }
+.trip-info { flex:1; min-width:0; }
+.trip-route { font-size:13px; font-weight:700; color:var(--text); }
+.trip-meta { font-size:11px; color:var(--text-muted); margin-top:2px; }
+.trip-cost { font-family:var(--font-mono); font-size:14px; font-weight:700; color:var(--primary); }
+.promo-banner { margin:16px; background:linear-gradient(135deg,var(--primary) 0%,var(--primary-dark) 100%); border-radius:var(--radius-lg); padding:18px; display:flex; align-items:center; gap:16px; animation:fadeUp 0.5s ease 0.45s both; }
+.promo-text { flex:1; }
+.promo-text h4 { color:white; font-size:15px; font-weight:800; }
+.promo-text p { color:rgba(255,255,255,0.75); font-size:12px; margin-top:2px; }
+.promo-emoji { font-size:42px; }
+
+/* ============================================================
+   BOOKING SCREEN
+============================================================ */
+#screen-booking { background:var(--bg); }
+.booking-header { background:var(--surface); padding:16px 20px; display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--border); flex-shrink:0; box-shadow:var(--shadow-sm); }
+.back-btn { width:38px; height:38px; border-radius:var(--radius-sm); background:var(--surface2); display:flex; align-items:center; justify-content:center; font-size:18px; cursor:pointer; transition:var(--transition); flex-shrink:0; }
+.back-btn:hover { background:var(--border); }
+.booking-header h2 { font-size:18px; font-weight:800; color:var(--text); }
+.step-indicator { display:flex; align-items:center; padding:16px 20px; background:var(--surface); border-bottom:1px solid var(--border); flex-shrink:0; }
+.step-item { display:flex; flex-direction:column; align-items:center; gap:4px; flex:1; }
+.step-circle { width:28px; height:28px; border-radius:50%; border:2px solid var(--border); background:var(--surface); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; color:var(--text-muted); transition:var(--transition); }
+.step-item.active .step-circle { border-color:var(--primary); background:var(--primary); color:white; }
+.step-item.done .step-circle { border-color:var(--success); background:var(--success); color:white; }
+.step-label { font-size:9px; font-weight:700; color:var(--text-muted); text-align:center; }
+.step-item.active .step-label { color:var(--primary); }
+.step-line { flex:1; height:2px; background:var(--border); margin:0 4px; margin-bottom:18px; max-width:30px; transition:var(--transition); }
+.step-line.done { background:var(--success); }
+.booking-body { flex:1; overflow-y:auto; padding:16px; }
+.location-card { background:var(--surface); border-radius:var(--radius-lg); padding:16px; margin-bottom:14px; box-shadow:var(--shadow-sm); }
+.loc-header { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+.loc-header h3 { font-size:15px; font-weight:800; }
+.loc-header .loc-badge { background:rgba(255,107,44,0.1); color:var(--primary); font-size:10px; font-weight:700; padding:3px 8px; border-radius:6px; }
+.loc-point { display:flex; align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid var(--border); }
+.loc-point:last-child { border-bottom:none; padding-bottom:0; }
+.loc-dot-wrap { display:flex; flex-direction:column; align-items:center; gap:3px; padding-top:4px; }
+.loc-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+.loc-dot.origin { background:var(--success); }
+.loc-dot.dest { background:var(--primary); }
+.loc-line-seg { width:2px; height:20px; background:var(--border); }
+.loc-info { flex:1; }
+.loc-label { font-size:10px; font-weight:700; color:var(--text-muted); text-transform:uppercase; margin-bottom:2px; }
+.loc-addr { font-size:14px; font-weight:600; color:var(--text); }
+.loc-coords { font-size:11px; font-family:var(--font-mono); color:var(--text-muted); margin-top:2px; }
+.dest-options { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:14px; }
+.dest-opt { padding:12px 8px; border-radius:var(--radius-md); border:2px solid var(--border); background:var(--surface); text-align:center; cursor:pointer; transition:var(--transition); }
+.dest-opt.selected { border-color:var(--primary); background:rgba(255,107,44,0.05); }
+.dest-opt .do-icon { font-size:22px; }
+.dest-opt .do-label { font-size:11px; font-weight:700; color:var(--text); margin-top:4px; }
+#peta-booking { height:220px; border-radius:var(--radius-lg); overflow:hidden; margin-bottom:14px; border:2px solid var(--border); }
+.fare-estimate { background:var(--surface); border-radius:var(--radius-lg); padding:16px; box-shadow:var(--shadow-sm); margin-bottom:14px; }
+.fare-row { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); font-size:14px; }
+.fare-row:last-child { border-bottom:none; }
+.fare-row .fr-label { color:var(--text-muted); font-weight:600; }
+.fare-row .fr-val { font-weight:700; color:var(--text); }
+.fare-row.total .fr-label { color:var(--text); font-weight:800; font-size:15px; }
+.fare-row.total .fr-val { font-family:var(--font-mono); font-size:17px; font-weight:800; color:var(--primary); }
+
+/* ============================================================
+   ORDER SUMMARY
+============================================================ */
+#screen-order-summary { background:var(--bg); }
+.summary-card { background:var(--surface); border-radius:var(--radius-xl); margin:16px; padding:20px; box-shadow:var(--shadow-md); animation:fadeUp 0.4s ease; }
+.summary-card h3 { font-size:14px; font-weight:800; color:var(--text); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:14px; padding-bottom:12px; border-bottom:2px dashed var(--border); }
+.summary-row { display:flex; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); align-items:flex-start; }
+.summary-row:last-child { border-bottom:none; }
+.summary-row .sr-key { font-size:12px; color:var(--text-muted); font-weight:700; min-width:80px; padding-top:1px; }
+.summary-row .sr-val { font-size:13px; font-weight:700; color:var(--text); flex:1; }
+.summary-row .sr-val.price { font-family:var(--font-mono); color:var(--primary); font-size:15px; }
+.copy-btn-wrap { margin:16px; animation:fadeUp 0.4s ease 0.2s both; }
+.btn-copy { width:100%; padding:16px; border-radius:var(--radius-lg); background:linear-gradient(135deg,var(--secondary),#0A1628); color:white; font-size:15px; font-weight:800; cursor:pointer; transition:var(--transition); display:flex; align-items:center; justify-content:center; gap:10px; box-shadow:0 6px 20px rgba(30,58,95,0.4); }
+.btn-copy:hover { transform:translateY(-2px); }
+.btn-copy.copied { background:linear-gradient(135deg,var(--success),#04A87E); }
+.btn-find-driver { width:100%; padding:16px; border-radius:var(--radius-lg); background:var(--primary); color:white; font-size:15px; font-weight:800; cursor:pointer; transition:var(--transition); display:flex; align-items:center; justify-content:center; gap:10px; box-shadow:0 6px 20px rgba(255,107,44,0.35); }
+.btn-find-driver:hover { transform:translateY(-2px); }
+
+/* ============================================================
+   DRIVER LIST
+============================================================ */
+#screen-driver-list { background:var(--bg); }
+.driver-list-header { background:var(--surface); padding:16px 20px; border-bottom:1px solid var(--border); flex-shrink:0; }
+.driver-filter-info { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+.filter-chip { background:var(--surface2); border-radius:100px; padding:5px 12px; font-size:11px; font-weight:700; color:var(--text-muted); display:flex; align-items:center; gap:4px; }
+.filter-chip.active { background:rgba(255,107,44,0.1); color:var(--primary); }
+.drivers-grid { padding:16px; display:flex; flex-direction:column; gap:12px; }
+.driver-card { background:var(--surface); border-radius:var(--radius-lg); padding:16px; box-shadow:var(--shadow-sm); display:flex; align-items:center; gap:14px; cursor:pointer; transition:var(--transition); border:2px solid transparent; animation:fadeUp 0.4s ease both; }
+.driver-card:hover { border-color:var(--primary); box-shadow:var(--shadow-md); transform:translateY(-2px); }
+.driver-avatar { width:52px; height:52px; border-radius:var(--radius-md); flex-shrink:0; background:linear-gradient(135deg,var(--primary) 0%,var(--primary-dark) 100%); display:flex; align-items:center; justify-content:center; font-size:24px; }
+.driver-info { flex:1; min-width:0; }
+.driver-name { font-size:15px; font-weight:800; color:var(--text); }
+.driver-class { font-size:12px; color:var(--text-muted); font-weight:600; margin-top:1px; }
+.driver-meta { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+.driver-badge { font-size:10px; font-weight:700; padding:3px 8px; border-radius:6px; display:flex; align-items:center; gap:3px; }
+.driver-badge.vehicle { background:rgba(30,58,95,0.08); color:var(--secondary); }
+.driver-badge.rating { background:rgba(255,209,102,0.2); color:#B8860B; }
+.wa-btn { background:#25D366; color:white; border-radius:var(--radius-md); padding:10px 14px; font-size:13px; font-weight:800; display:flex; align-items:center; gap:6px; cursor:pointer; transition:var(--transition); flex-shrink:0; box-shadow:0 4px 12px rgba(37,211,102,0.35); }
+.wa-btn:hover { transform:scale(1.05); }
+.no-driver-msg { text-align:center; padding:40px 20px; animation:fadeUp 0.4s ease; }
+.no-driver-msg .nd-emoji { font-size:56px; margin-bottom:16px; }
+.no-driver-msg h3 { font-size:18px; font-weight:800; color:var(--text); margin-bottom:8px; }
+.no-driver-msg p { color:var(--text-muted); font-size:14px; line-height:1.5; }
+
+/* ============================================================
+   CHAT REDIRECT
+============================================================ */
+#screen-chat-redirect { background:linear-gradient(160deg,#075E54 0%,#128C7E 100%); align-items:center; justify-content:center; padding:32px 24px; }
+.chat-redirect-content { text-align:center; max-width:340px; animation:fadeUp 0.5s ease; }
+.wa-big-icon { font-size:80px; margin-bottom:20px; animation:blobFloat 4s ease-in-out infinite; }
+.chat-redirect-content h2 { font-family:var(--font-heading); font-size:26px; font-weight:700; color:white; margin-bottom:12px; }
+.chat-redirect-content p { color:rgba(255,255,255,0.75); font-size:14px; line-height:1.6; margin-bottom:28px; }
+.chat-steps { text-align:left; margin-bottom:28px; }
+.chat-step { display:flex; align-items:flex-start; gap:12px; margin-bottom:12px; }
+.chat-step-num { width:26px; height:26px; border-radius:50%; background:rgba(255,255,255,0.2); color:white; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.chat-step-text { color:rgba(255,255,255,0.85); font-size:14px; font-weight:600; line-height:1.4; padding-top:2px; }
+.btn-back-confirm { width:100%; padding:15px; border-radius:var(--radius-lg); background:rgba(255,255,255,0.15); color:white; font-size:15px; font-weight:700; cursor:pointer; transition:var(--transition); backdrop-filter:blur(10px); border:2px solid rgba(255,255,255,0.25); }
+.btn-back-confirm:hover { background:rgba(255,255,255,0.25); }
+
+/* ============================================================
+   CONFIRMATION
+============================================================ */
+#screen-confirmation { align-items:center; justify-content:center; padding:32px 24px; background:linear-gradient(160deg,#0A1628 0%,var(--secondary) 100%); }
+.confirm-content { text-align:center; max-width:340px; animation:bounceIn 0.6s ease; }
+.confirm-icon { font-size:80px; margin-bottom:20px; animation:blobFloat 4s ease-in-out infinite; }
+.confirm-content h2 { font-family:var(--font-heading); font-size:24px; font-weight:700; color:white; margin-bottom:10px; }
+.confirm-content p { color:rgba(255,255,255,0.65); font-size:14px; line-height:1.6; margin-bottom:24px; }
+.btn-confirm-done { width:100%; padding:16px; border-radius:var(--radius-lg); background:var(--success); color:white; font-size:15px; font-weight:800; cursor:pointer; transition:var(--transition); box-shadow:0 8px 24px rgba(6,214,160,0.4); display:flex; align-items:center; justify-content:center; gap:10px; }
+.btn-confirm-done:hover { transform:translateY(-2px); }
+.ripple-wrap { position:relative; width:100px; height:100px; margin:0 auto 20px; display:flex; align-items:center; justify-content:center; }
+.ripple-ring { position:absolute; width:100%; height:100%; border-radius:50%; border:2px solid var(--success); opacity:0; animation:pingRipple 2s ease-in-out infinite; }
+.ripple-ring:nth-child(2) { animation-delay:0.5s; }
+.ripple-ring:nth-child(3) { animation-delay:1s; }
+.ripple-center { width:60px; height:60px; background:var(--success); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:28px; }
+
+/* ============================================================
+   PROFILE SCREEN
+============================================================ */
+#screen-profile { background:var(--bg); }
+.profile-header { background:linear-gradient(135deg,var(--secondary) 0%,#0A1628 100%); padding:28px 20px 70px; text-align:center; position:relative; overflow:hidden; }
+.profile-avatar { width:84px; height:84px; border-radius:50%; background:var(--primary); border:4px solid white; margin:0 auto 12px; display:flex; align-items:center; justify-content:center; font-size:40px; box-shadow:0 8px 24px rgba(0,0,0,0.2); }
+.profile-name { font-size:22px; font-weight:800; color:white; }
+.profile-class { color:rgba(255,255,255,0.6); font-size:14px; margin-top:4px; }
+.profile-stats { display:flex; background:var(--surface); border-radius:var(--radius-xl); margin:-40px 16px 0; box-shadow:var(--shadow-md); overflow:hidden; position:relative; z-index:2; }
+.profile-stat { flex:1; padding:16px 12px; text-align:center; border-right:1px solid var(--border); }
+.profile-stat:last-child { border-right:none; }
+.ps-val { font-family:var(--font-mono); font-size:20px; font-weight:800; color:var(--primary); }
+.ps-label { font-size:10px; font-weight:700; color:var(--text-muted); margin-top:3px; }
+.profile-section { padding:20px 16px 0; }
+.profile-section-title { font-size:13px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px; }
+.profile-item { display:flex; align-items:center; gap:14px; background:var(--surface); padding:14px 16px; border-radius:var(--radius-md); margin-bottom:8px; cursor:pointer; transition:var(--transition); }
+.profile-item:hover { box-shadow:var(--shadow-sm); }
+.profile-item .pi-icon { font-size:22px; }
+.profile-item .pi-info { flex:1; }
+.profile-item .pi-label { font-size:14px; font-weight:700; color:var(--text); }
+.profile-item .pi-sub { font-size:12px; color:var(--text-muted); margin-top:1px; }
+.profile-item .pi-arrow { color:var(--text-muted); font-size:16px; }
+
+/* ============================================================
+   DRIVER HOME
+============================================================ */
+#screen-driver-home { background:var(--bg); }
+.driver-header { background:linear-gradient(135deg,var(--secondary) 0%,#061428 100%); padding:20px 20px 60px; position:relative; overflow:hidden; }
+.driver-header-blob { position:absolute; border-radius:50%; opacity:0.1; }
+.driver-header-blob.db1 { width:180px; height:180px; background:var(--primary); top:-50px; right:-30px; }
+.driver-status-toggle { margin:-40px 16px 0; background:var(--surface); border-radius:var(--radius-xl); padding:16px 20px; box-shadow:var(--shadow-md); position:relative; z-index:2; display:flex; align-items:center; gap:14px; }
+.toggle-switch { width:54px; height:28px; border-radius:14px; background:var(--border); position:relative; cursor:pointer; transition:var(--transition); flex-shrink:0; }
+.toggle-switch.on { background:var(--success); }
+.toggle-knob { position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:11px; background:white; transition:var(--transition); box-shadow:0 2px 6px rgba(0,0,0,0.2); }
+.toggle-switch.on .toggle-knob { left:calc(100% - 25px); }
+.toggle-info { flex:1; }
+.toggle-info h4 { font-size:15px; font-weight:800; color:var(--text); }
+.toggle-info p { font-size:12px; color:var(--text-muted); margin-top:2px; }
+.status-dot { width:8px; height:8px; border-radius:50%; background:var(--border); transition:var(--transition); }
+.status-dot.online { background:var(--success); box-shadow:0 0 0 4px rgba(6,214,160,0.2); animation:pulse 2s ease-in-out infinite; }
+
+/* Admin fee card */
+.admin-fee-card { margin:14px 16px; background:linear-gradient(135deg,#FFF3E0,#FFE0CC); border-radius:var(--radius-lg); padding:18px; border:2px solid rgba(255,107,44,0.2); animation:fadeUp 0.5s ease 0.2s both; }
+.admin-fee-card h4 { font-size:13px; font-weight:700; color:var(--primary); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px; display:flex; align-items:center; gap:6px; }
+.fee-row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; font-size:13px; }
+.fee-row .fee-label { color:var(--text-muted); font-weight:600; }
+.fee-row .fee-val { font-weight:700; color:var(--text); }
+.fee-row.total { border-top:2px dashed rgba(255,107,44,0.3); margin-top:6px; padding-top:10px; }
+.fee-row.total .fee-label { color:var(--text); font-weight:800; font-size:14px; }
+.fee-row.total .fee-val { font-family:var(--font-mono); font-size:18px; font-weight:800; color:var(--danger); }
+
+/* Alarm pembayaran admin fee */
+.alarm-card {
+  margin:0 16px 14px; background:white; border-radius:var(--radius-lg);
+  padding:16px; border-left:4px solid var(--danger);
+  box-shadow:var(--shadow-sm); animation:fadeUp 0.5s ease 0.3s both;
+}
+.alarm-card.active { animation:alarmPulse 2s infinite; }
+.alarm-header { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+.alarm-header h4 { font-size:13px; font-weight:800; color:var(--danger); flex:1; }
+.alarm-toggle-wrap { display:flex; gap:6px; }
+.alarm-toggle { font-size:10px; font-weight:700; padding:4px 10px; border-radius:100px; cursor:pointer; border:2px solid; transition:var(--transition); }
+.alarm-toggle.weekly { border-color:var(--primary); color:var(--primary); }
+.alarm-toggle.weekly.selected { background:var(--primary); color:white; }
+.alarm-toggle.monthly { border-color:var(--secondary); color:var(--secondary); }
+.alarm-toggle.monthly.selected { background:var(--secondary); color:white; }
+.alarm-next { font-size:12px; color:var(--text-muted); font-weight:600; }
+.alarm-next strong { color:var(--danger); }
+.alarm-cta { margin-top:10px; padding:8px 14px; background:var(--danger); color:white; border-radius:var(--radius-sm); font-size:12px; font-weight:800; cursor:pointer; transition:var(--transition); display:inline-flex; align-items:center; gap:6px; }
+.alarm-cta:hover { opacity:0.9; }
+
+.driver-trips-section { padding:8px 16px 0; animation:fadeUp 0.5s ease 0.35s both; }
+.driver-trip-card { background:var(--surface); border-radius:var(--radius-md); padding:14px 16px; margin-bottom:10px; box-shadow:var(--shadow-sm); display:flex; align-items:flex-start; gap:12px; }
+.dtc-icon { font-size:22px; flex-shrink:0; margin-top:2px; }
+.dtc-info { flex:1; }
+.dtc-passenger { font-size:14px; font-weight:800; color:var(--text); }
+.dtc-route { font-size:12px; color:var(--text-muted); margin-top:2px; }
+.dtc-right { text-align:right; flex-shrink:0; }
+.dtc-amount { font-family:var(--font-mono); font-size:14px; font-weight:800; color:var(--primary); }
+.dtc-fee { font-size:10px; color:var(--danger); font-weight:700; margin-top:2px; }
+
+/* ============================================================
+   HISTORY SCREEN
+============================================================ */
+#screen-history { background:var(--bg); }
+.history-header { background:var(--surface); padding:16px 20px; border-bottom:1px solid var(--border); flex-shrink:0; }
+.history-header h2 { font-size:18px; font-weight:800; }
+.history-list { padding:16px; }
+.history-item { background:var(--surface); border-radius:var(--radius-lg); padding:14px 16px; margin-bottom:10px; box-shadow:var(--shadow-sm); animation:fadeUp 0.4s ease both; }
+.history-item-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; }
+.hi-date { font-size:11px; color:var(--text-muted); font-weight:700; margin-bottom:2px; }
+.hi-driver { font-size:14px; font-weight:800; color:var(--text); }
+.hi-cost { font-family:var(--font-mono); font-size:15px; font-weight:800; color:var(--primary); }
+.hi-status { display:inline-flex; align-items:center; gap:4px; font-size:10px; font-weight:700; padding:3px 8px; border-radius:6px; margin-top:4px; }
+.hi-status.completed { background:rgba(6,214,160,0.1); color:var(--success); }
+.hi-status.pending,.hi-status.searching { background:rgba(255,209,102,0.2); color:#B8860B; }
+.history-route { display:flex; gap:10px; align-items:center; font-size:12px; color:var(--text-muted); font-weight:600; }
+.hr-dot { width:8px; height:8px; border-radius:50%; background:var(--primary); flex-shrink:0; }
+
+/* ============================================================
+   TOAST & LOADING
+============================================================ */
+.toast { position:fixed; bottom:calc(var(--nav-height) + 16px); left:50%; transform:translateX(-50%) translateY(20px); background:var(--text); color:white; padding:12px 20px; border-radius:var(--radius-lg); font-size:14px; font-weight:700; z-index:9999; opacity:0; transition:all 0.3s ease; white-space:nowrap; max-width:calc(100% - 32px); display:flex; align-items:center; gap:8px; box-shadow:var(--shadow-lg); }
+.toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+.toast.success { background:var(--success); }
+.toast.error { background:var(--danger); }
+.toast.warning { background:var(--accent); color:var(--text); }
+#loading-overlay { position:fixed; inset:0; background:rgba(10,22,40,0.6); backdrop-filter:blur(4px); z-index:9998; display:none; align-items:center; justify-content:center; flex-direction:column; gap:16px; }
+#loading-overlay.show { display:flex; }
+.loading-spinner { width:48px; height:48px; border:4px solid rgba(255,255,255,0.2); border-top-color:var(--primary); border-radius:50%; animation:spin 0.8s linear infinite; }
+.loading-text { color:white; font-size:14px; font-weight:700; }
+
+/* ============================================================
+   RESPONSIVE
+============================================================ */
+@media (min-width:768px) {
+  #bottom-nav { display:none; }
+  #sidebar { display:flex; }
+  .screen.has-nav { padding-bottom:0; }
+  #peta-booking { height:340px; }
+  .quick-actions { grid-template-columns:repeat(6,1fr); }
+  .home-card { margin-top:-44px; }
+  .drivers-grid { display:grid; grid-template-columns:repeat(2,1fr); }
+  .toast { bottom:24px; }
+  :root { --ads-height: 90px; }
+}
+@media (min-width:1024px) {
+  #sidebar { width:260px; }
+  .drivers-grid { grid-template-columns:repeat(3,1fr); }
+  #peta-booking { height:400px; }
+  .booking-body { max-width:720px; margin:0 auto; }
+  .home-card,.home-section,.promo-banner { margin-left:24px; margin-right:24px; }
+  :root { --ads-height: 100px; }
+}
+
+/* ============================================================
+   UTILITIES
+============================================================ */
+.hidden { display:none !important; }
+.mt-8 { margin-top:8px; }
+.mt-12 { margin-top:12px; }
+.mt-16 { margin-top:16px; }
+.text-center { text-align:center; }
+.fw-800 { font-weight:800; }
+.color-primary { color:var(--primary); }
+.color-muted { color:var(--text-muted); }
+
+/* ============================================================
+   V12 ADDITIONS — Screen Interstitial & Ads 20%
+============================================================ */
+
+/* ── Screen Splash Interstitial (layer sebelum login) ── */
+#screen-splash-interstitial {
+  background: #0A1628;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+.si-bg-blob {
+  position: absolute; border-radius: 50%; opacity: 0.08;
+  animation: blobFloat 6s ease-in-out infinite;
+}
+.si-bg-blob.b1 { width:280px;height:280px;background:#FF6B2C;top:-80px;right:-60px; }
+.si-bg-blob.b2 { width:180px;height:180px;background:#FFD166;bottom:-40px;left:-30px;animation-delay:2s; }
+
+.si-content {
+  width: 100%; height: 100%;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 24px; position: relative; z-index: 1;
+  animation: fadeUp 0.6s ease;
+}
+
+/* Slot 20% iklan di atas (hanya via HTML manual — tidak bisa dari DB/admin) */
+.si-ads-slot {
+  width: 100%;
+  height: 20vh;
+  min-height: 100px; max-height: 160px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin-bottom: 20px;
+  background: var(--surface2);
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+}
+/* ⚠️ Konten .si-ads-slot HANYA bisa diubah manual di HTML.
+   Tidak tersinkron dengan DB/spreadsheet/admin panel.
+   Untuk AdSense: ganti div.si-ads-placeholder dengan tag <ins class="adsbygoogle">
+   Untuk AdMob: integrasikan via Capacitor/WebView plugin terpisah */
+.si-ads-placeholder {
+  width:100%; height:100%;
+  display:flex; align-items:center; justify-content:center;
+  flex-direction: column; gap: 4px;
+  background: linear-gradient(135deg, #1a1a2e, #16213e);
+  color: rgba(255,255,255,0.3); font-size: 12px; font-weight: 600;
+  letter-spacing: 0.5px;
+}
+.si-ads-placeholder .si-ads-label {
+  font-size: 10px; color: rgba(255,255,255,0.2);
+  font-family: var(--font-mono);
+}
+
+/* Konten tengah interstitial */
+.si-main-content {
+  flex: 1;
+  width: 100%;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  position: relative;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 24px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  backdrop-filter: blur(8px);
+}
+.si-icon { font-size: 56px; margin-bottom: 14px; animation: blobFloat 3s ease-in-out infinite; }
+.si-title { font-family: var(--font-heading); font-size: 22px; font-weight: 700; color: white; text-align: center; margin-bottom: 8px; line-height: 1.3; }
+.si-title em { color: var(--primary); font-style: normal; }
+.si-desc { color: rgba(255,255,255,0.55); font-size: 14px; text-align: center; line-height: 1.6; margin-bottom: 20px; }
+.si-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,107,44,0.15); color: var(--primary); border: 1px solid rgba(255,107,44,0.3); font-size: 11px; font-weight: 700; padding: 5px 14px; border-radius: 100px; margin-bottom: 20px; }
+
+/* Progress bar & tombol lanjut */
+.si-footer { width: 100%; margin-top: 16px; flex-shrink: 0; }
+.si-progress-wrap { height: 3px; background: rgba(255,255,255,0.1); border-radius: 2px; margin-bottom: 14px; overflow: hidden; }
+.si-progress-bar { height: 100%; background: var(--primary); border-radius: 2px; width: 0%; transition: width 0.1s linear; }
+.si-btn-lanjut {
+  width: 100%; padding: 15px;
+  border-radius: var(--radius-lg);
+  background: var(--primary); color: white;
+  font-size: 15px; font-weight: 800;
+  cursor: pointer; border: none;
+  transition: var(--transition);
+  box-shadow: 0 6px 20px rgba(255,107,44,0.4);
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.si-btn-lanjut:hover { transform: translateY(-2px); }
+.si-btn-skip {
+  display: block; width: 100%; padding: 10px;
+  background: none; border: none;
+  color: rgba(255,255,255,0.35); font-size: 12px;
+  font-weight: 600; cursor: pointer; margin-top: 8px;
+  transition: var(--transition);
+}
+.si-btn-skip:hover { color: rgba(255,255,255,0.6); }
+
+/* Responsif ads slot */
+@media (min-width: 768px) {
+  .si-ads-slot { height: 20vh; max-height: 200px; }
+  .si-content { max-width: 480px; margin: 0 auto; }
+}
+
+/* ── Override: ads banner utama 20% layar (hanya HTML manual) ── */
+.ads-banner-container { height: 20vh; min-height: 80px; max-height: 160px; }
+@media (min-width: 768px) { .ads-banner-container { height: 20vh; max-height: 200px; } }
+@media (min-width: 1024px) { .ads-banner-container { height: 20vh; max-height: 200px; } }
+
+/* ============================================================
+   V11 ADDITIONS
+============================================================ */
+/* Custom search results hover */
+#custom-search-results div:hover { background:var(--surface2) !important; }
+
+/* Ekspedisi badge di dest-opt */
+.dest-opt .do-label span { display:block; }
+
+/* Pickup manual wrap animasi */
+#pickup-manual-wrap { animation:fadeUp 0.3s ease; }
+#custom-panel { animation:fadeUp 0.35s ease; }
+
+/* Cancel/change driver buttons */
+#screen-chat-redirect .btn-back-confirm { margin-bottom:0; }
+
+/* Input koordinat style */
+input[type="number"].form-input::-webkit-inner-spin-button,
+input[type="number"].form-input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+input[type="number"].form-input { -moz-appearance:textfield; }
+
+/* Sync status text */
+#custom-sync-status { min-height:16px; transition:all 0.3s; }
+
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- SIDEBAR (desktop) -->
+  <nav id="sidebar">
+    <div id="sidebar-logo">
+      <div class="logo-icon">🛵</div>
+      <div class="logo-text">
+        <h3>Gonceng</h3>
+        <span>v12 · SMAN 1 Widodaren</span>
+      </div>
+    </div>
+    <div id="sidebar-user">
+      <div class="su-avatar" id="sb-avatar">👤</div>
+      <div class="su-info">
+        <div class="su-name" id="sb-name">Pengguna</div>
+        <div class="su-class" id="sb-class">—</div>
+      </div>
+    </div>
+    <nav id="sidebar-nav">
+      <div class="sidebar-nav-item active" data-target="screen-home" onclick="sidebarNav('screen-home',this)"><span class="nav-icon">🏠</span> Beranda</div>
+      <div class="sidebar-nav-item" data-target="screen-booking" onclick="sidebarNav('screen-booking',this)"><span class="nav-icon">🗺️</span> Pesan Ride</div>
+      <div class="sidebar-nav-item" data-target="screen-history" onclick="sidebarNav('screen-history',this)"><span class="nav-icon">📋</span> Riwayat</div>
+      <div class="sidebar-nav-item" data-target="screen-profile" onclick="sidebarNav('screen-profile',this)"><span class="nav-icon">👤</span> Profil</div>
+    </nav>
+    <div id="sidebar-bottom">
+      <div class="sidebar-mode-badge" onclick="switchMode()">
+        <span id="sidebar-mode-icon">🧑‍🎓</span>
+        <span id="sidebar-mode-label">Mode Siswa</span>
+        <span style="margin-left:auto;font-size:14px;">⇄</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <div id="main-content">
+
+    <!-- ==================== SPLASH ==================== -->
+    <div class="screen active" id="screen-splash">
+      <div class="splash-blob b1"></div>
+      <div class="splash-blob b2"></div>
+      <div class="splash-blob b3"></div>
+      <div class="splash-content">
+        <div class="splash-logo-wrap">🛵</div>
+        <div class="splash-title">Gon<span>ceng</span></div>
+        <div class="splash-tagline">Ride Sharing Khusus Pelajar Terverifikasi</div>
+        <div class="splash-version">v12 · SMAN 1 Widodaren · Ngawi</div>
+        <div class="splash-spinner"></div>
+      </div>
+    </div>
+
+    <!-- ==================== ONBOARDING ==================== -->
+    <div class="screen" id="screen-onboard" style="background:linear-gradient(160deg,#1E3A5F 0%,#0A1628 60%,#12243A 100%);align-items:center;justify-content:center;padding:32px 24px;">
+      <div class="onboard-slides">
+        <div id="onboard-content">
+          <div class="onboard-emoji" id="ob-emoji">🔒</div>
+          <h2 class="onboard-title" id="ob-title">Aman & <em>Terverifikasi</em></h2>
+          <p class="onboard-desc" id="ob-desc">Hanya siswa dari sekolah yang sama yang bisa bergabung. Semua pengguna terverifikasi dan aman.</p>
+        </div>
+        <div class="onboard-dots">
+          <div class="onboard-dot active" id="dot-0"></div>
+          <div class="onboard-dot" id="dot-1"></div>
+          <div class="onboard-dot" id="dot-2"></div>
+        </div>
+        <button class="btn-onboard-next" onclick="nextOnboard()">Selanjutnya →</button>
+        <button class="btn-onboard-skip" onclick="try{localStorage.setItem('gonceng_v12_onboarded','1')}catch(e){}; _autoLoginDone=true; goTo('screen-splash-interstitial'); loadSplashInterstitial();">Lewati</button>
+      </div>
+    </div>
+
+    <!-- ==================== SPLASH INTERSTITIAL v12 ==================== -->
+    <!-- Layer ini muncul setelah onboarding, sebelum login/signup        -->
+    <!-- Konten diisi dari GAS (getPromoConfig) atau fallback default      -->
+    <!-- Slot iklan 20% HANYA bisa diubah manual di HTML ini              -->
+    <div class="screen" id="screen-splash-interstitial"
+         style="background:linear-gradient(160deg,#0A1628 0%,#1E3A5F 60%,#0A1628 100%);z-index:9990;">
+      <div class="si-content">
+
+        <!-- ══ SLOT IKLAN 20% (HANYA MANUAL HTML — tidak dari DB/admin) ══ -->
+        <div class="si-ads-slot" id="si-ads-slot">
+          <!--
+            ╔══════════════════════════════════════════════════════════╗
+            ║  SLOT IKLAN 20% — Hanya bisa diubah di sini (manual)    ║
+            ║  Tidak tersinkron dengan spreadsheet atau admin panel.   ║
+            ╠══════════════════════════════════════════════════════════╣
+            ║  CARA PASANG ADSENSE:                                    ║
+            ║  1. Hapus div.si-ads-placeholder di bawah ini            ║
+            ║  2. Tambahkan:                                           ║
+            ║     <script async src="https://pagead2.googlesyndication║
+            ║       .com/pagead/js/adsbygoogle.js?client=ca-pub-XXX"  ║
+            ║       crossorigin="anonymous"></script>                  ║
+            ║     <ins class="adsbygoogle"                             ║
+            ║       style="display:block;width:100%;height:100%;"     ║
+            ║       data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"          ║
+            ║       data-ad-slot="XXXXXXXXXX"                         ║
+            ║       data-ad-format="auto"                             ║
+            ║       data-full-width-responsive="true"></ins>           ║
+            ║     <script>(adsbygoogle=window.adsbygoogle||[]).push({})</script>
+            ╠══════════════════════════════════════════════════════════╣
+            ║  CARA PASANG BANNER GAMBAR:                              ║
+            ║  Ganti div.si-ads-placeholder dengan:                   ║
+            ║  <a href="URL_TUJUAN" target="_blank">                   ║
+            ║    <img src="URL_GAMBAR" style="width:100%;height:100%;  ║
+            ║      object-fit:cover;border-radius:12px;">              ║
+            ║  </a>                                                    ║
+            ╚══════════════════════════════════════════════════════════╝
+          -->
+          <div class="si-ads-placeholder">
+            <span>📢 Slot Iklan 20% Layar</span>
+            <span class="si-ads-label">AdSense / AdMob / Banner — Edit manual di HTML</span>
+          </div>
+        </div>
+        <!-- ══ AKHIR SLOT IKLAN ══ -->
+
+        <!-- ══ KONTEN UTAMA — diisi dari GAS/DB atau fallback ══ -->
+        <div class="si-main-content" id="si-main-content">
+          <div class="si-icon" id="si-icon">🛵</div>
+          <div class="si-badge" id="si-badge">🏫 SMAN 1 Widodaren · Ngawi</div>
+          <div class="si-title" id="si-title">Selamat Datang di <em>Gonceng v12</em></div>
+          <div class="si-desc" id="si-desc">Platform ride sharing khusus pelajar. Aman, terpercaya, dan sesama siswa terverifikasi.</div>
+        </div>
+        <!-- ══ AKHIR KONTEN UTAMA ══ -->
+
+        <!-- ══ FOOTER: progress + tombol ══ -->
+        <div class="si-footer">
+          <div class="si-progress-wrap">
+            <div class="si-progress-bar" id="si-progress-bar"></div>
+          </div>
+          <button class="si-btn-lanjut" id="si-btn-lanjut" onclick="goToAuth()">
+            <span id="si-btn-text">Masuk / Daftar →</span>
+          </button>
+          <button class="si-btn-skip" onclick="goToAuth()">Lewati</button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ==================== AUTH v12 ==================== -->
+    <div class="screen" id="screen-auth" style="background:linear-gradient(160deg,#1E3A5F 0%,#0A1628 50%,#12243A 100%);align-items:center;justify-content:center;padding:24px;overflow-y:auto;z-index:9990;">
+      <div class="auth-card">
+        <div class="auth-header">
+          <div class="auth-logo">🛵</div>
+          <h2>Gonceng v12</h2>
+          <p>Ride Sharing Khusus Pelajar</p>
+          <div class="auth-school-badge">🏫 SMAN 1 Widodaren · Ngawi</div>
+        </div>
+        <div class="auth-tabs">
+          <button class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Masuk</button>
+          <button class="auth-tab" id="tab-register" onclick="switchAuthTab('register')">Daftar</button>
+        </div>
+
+        <!-- ── LOGIN PANEL ── -->
+        <div id="panel-login">
+          <!-- Google Login -->
+          <button class="btn-google" onclick="loginWithGoogle()" style="margin-bottom:10px;">
+            <svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+            Masuk dengan Google
+          </button>
+
+          <div class="auth-divider"><span>atau</span></div>
+
+          <div class="form-group">
+            <label class="form-label">📧 Email / No. HP / NISN / Nama</label>
+            <input class="form-input" type="text" id="login-identifier" placeholder="email@example.com atau nama lengkap" autocomplete="username">
+          </div>
+          <div class="form-group">
+            <label class="form-label">🔒 Password</label>
+            <div class="form-input-eye">
+              <input class="form-input" type="password" id="login-password" placeholder="Password kamu" autocomplete="current-password" onkeypress="if(event.key==='Enter')doLogin()">
+              <button class="eye-btn" onclick="toggleEye('login-password',this)" type="button">👁️</button>
+            </div>
+          </div>
+          <div style="text-align:right;margin-bottom:14px;">
+            <span style="font-size:12px;color:var(--primary);cursor:pointer;font-weight:700;" onclick="showToast('📩 Hubungi admin sekolah untuk reset password','warning')">Lupa password?</span>
+          </div>
+          <button class="btn-primary" onclick="doLogin()" style="margin-bottom:10px;">Masuk →</button>
+          <div class="auth-link">Belum punya akun? <span onclick="switchAuthTab('register')">Daftar sekarang</span></div>
+        </div>
+
+        <!-- ── REGISTER PANEL ── -->
+        <div id="panel-register" class="hidden">
+          <!-- Google Register -->
+          <button class="btn-google" onclick="loginWithGoogle()" style="margin-bottom:10px;">
+            <svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+            Daftar dengan Google
+          </button>
+          <div class="auth-divider"><span>atau isi form lengkap</span></div>
+
+          <div class="form-group">
+            <label class="form-label">👤 Nama Lengkap *</label>
+            <input class="form-input" type="text" id="reg-name" placeholder="Nama lengkap sesuai rapor">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">🪪 NIS / NISN</label>
+              <input class="form-input" type="text" id="reg-nis" placeholder="NIS atau NISN">
+            </div>
+            <div class="form-group">
+              <label class="form-label">⚧ Gender *</label>
+              <select class="form-select" id="reg-gender">
+                <option value="L">Laki-laki</option>
+                <option value="P">Perempuan</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">📧 Email *</label>
+            <input class="form-input" type="email" id="reg-email" placeholder="email@example.com" autocomplete="email">
+          </div>
+          <div class="form-group">
+            <label class="form-label">🔒 Password *</label>
+            <div class="form-input-eye">
+              <input class="form-input" type="password" id="reg-password" placeholder="Minimal 6 karakter" autocomplete="new-password">
+              <button class="eye-btn" onclick="toggleEye('reg-password',this)" type="button">👁️</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">📱 Nomor HP (opsional)</label>
+            <input class="form-input" type="tel" id="reg-wa" placeholder="081xxxxxxxxx">
+          </div>
+          <div class="form-group">
+            <label class="form-label">🏛️ Sekolah *</label>
+            <select class="form-select" id="reg-school">
+              <option value="">Pilih Sekolah</option>
+              <option value="SCH-001" selected>SMAN 1 Widodaren — Ngawi</option>
+              <option value="SCH-002">SMAN 1 Ngawi — Ngawi</option>
+              <option value="SCH-003">SMKN 1 Ngawi — Ngawi</option>
+            </select>
+          </div>
+
+          <!-- ── LOKASI RUMAH (v11) ── -->
+          <div style="background:rgba(6,214,160,0.06);border:2px solid rgba(6,214,160,0.2);border-radius:var(--radius-md);padding:14px;margin-bottom:14px;">
+            <div style="font-size:12px;font-weight:800;color:var(--success);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;">🏠 Koordinat Rumah</div>
+            <p style="font-size:11px;color:var(--text-muted);margin-bottom:10px;line-height:1.5;">Isi koordinat rumah agar driver bisa menemukanmu. Buka Google Maps → tahan titik rumah → salin angka lat,lng.</p>
+            <div class="form-row">
+              <div class="form-group" style="margin-bottom:0">
+                <label class="form-label">📍 Latitude</label>
+                <input class="form-input" type="number" step="any" id="reg-home-lat" placeholder="-7.3799" style="font-size:13px;">
+              </div>
+              <div class="form-group" style="margin-bottom:0">
+                <label class="form-label">📍 Longitude</label>
+                <input class="form-input" type="number" step="any" id="reg-home-lng" placeholder="111.2126" style="font-size:13px;">
+              </div>
+            </div>
+            <button type="button" onclick="getRegLocation()" style="margin-top:10px;width:100%;padding:10px;border-radius:var(--radius-md);background:var(--success);color:white;font-size:13px;font-weight:700;cursor:pointer;border:none;display:flex;align-items:center;justify-content:center;gap:6px;">
+              📡 Deteksi Otomatis via GPS
+            </button>
+          </div>
+
+          <!-- ── LOKASI SEKOLAH (v11) ── -->
+          <div style="background:rgba(255,107,44,0.06);border:2px solid rgba(255,107,44,0.2);border-radius:var(--radius-md);padding:14px;margin-bottom:14px;">
+            <div style="font-size:12px;font-weight:800;color:var(--primary);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;">🏫 Koordinat Sekolah</div>
+            <p style="font-size:11px;color:var(--text-muted);margin-bottom:10px;line-height:1.5;">SMAN 1 Widodaren sudah terisi otomatis. Ubah jika sekolahmu berbeda.</p>
+            <div class="form-row">
+              <div class="form-group" style="margin-bottom:0">
+                <label class="form-label">📍 Latitude</label>
+                <input class="form-input" type="number" step="any" id="reg-sch-lat" value="-7.379897553058829" style="font-size:13px;">
+              </div>
+              <div class="form-group" style="margin-bottom:0">
+                <label class="form-label">📍 Longitude</label>
+                <input class="form-input" type="number" step="any" id="reg-sch-lng" value="111.2126637940821" style="font-size:13px;">
+              </div>
+            </div>
+          </div>
+
+          <!-- Peran dihapus v11 — semua siswa bisa jadi driver maupun penumpang via switch mode -->
+          <input type="hidden" id="reg-role" value="siswa">
+
+          <button class="btn-primary" onclick="submitRegister()" style="margin-bottom:10px;">Daftar Sekarang 🚀</button>
+          <div class="auth-link">Sudah punya akun? <span onclick="switchAuthTab('login')">Masuk</span></div>
+        </div>
+
+        <!-- ── GOOGLE COMPLETE PANEL ── -->
+        <div id="panel-google-complete" class="hidden">
+          <div class="google-user-preview">
+            <div class="gu-avatar" id="google-avatar">G</div>
+            <div class="gu-info">
+              <div class="gu-name" id="google-name-preview">—</div>
+              <div class="gu-email" id="google-email-preview">—</div>
+            </div>
+          </div>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Lengkapi data berikut untuk menyelesaikan pendaftaran:</p>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">🪪 NIS / NISN</label>
+              <input class="form-input" type="text" id="gc-nis" placeholder="NIS/NISN">
+            </div>
+            <div class="form-group">
+              <label class="form-label">⚧ Gender *</label>
+              <select class="form-select" id="gc-gender">
+                <option value="L">Laki-laki</option>
+                <option value="P">Perempuan</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">📱 Nomor HP</label>
+            <input class="form-input" type="tel" id="gc-wa" placeholder="081xxxxxxxxx">
+          </div>
+          <div class="form-group">
+            <label class="form-label">🏛️ Sekolah *</label>
+            <select class="form-select" id="gc-school">
+              <option value="SCH-001" selected>SMAN 1 Widodaren — Ngawi</option>
+              <option value="SCH-002">SMAN 1 Ngawi — Ngawi</option>
+              <option value="SCH-003">SMKN 1 Ngawi — Ngawi</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">🎭 Peran *</label>
+            <select class="form-select" id="gc-role">
+              <option value="siswa">Siswa (Penumpang)</option>
+              <option value="driver">Driver (Pengemudi)</option>
+            </select>
+          </div>
+          <button class="btn-primary" onclick="completeGoogleRegister()">Selesaikan Pendaftaran ✓</button>
+          <button class="btn-secondary" onclick="switchAuthTab('login')" style="margin-top:8px;">← Kembali</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== HOME (SISWA) ==================== -->
+    <div class="screen has-nav" id="screen-home">
+      <div style="flex:1;overflow-y:auto;">
+        <div class="home-header">
+          <div class="home-header-blob hb1"></div>
+          <div class="home-header-blob hb2"></div>
+          <div class="home-top-bar">
+            <div class="home-greeting">
+              <div class="hi-text">Hai, 👋</div>
+              <div class="hi-name" id="home-username">Nama Siswa</div>
+              <div class="hi-school" id="home-school">SMAN 1 Widodaren · Ngawi</div>
+            </div>
+            <div class="notif-btn" onclick="showToast('📬 Tidak ada notifikasi baru')">
+              🔔<div class="notif-badge"></div>
+            </div>
+          </div>
+        </div>
+        <div class="home-card">
+          <div class="home-card-title">⚡ Menu Cepat</div>
+          <div class="quick-actions">
+            <div class="qa-btn" onclick="goTo('screen-booking')"><div class="qa-icon">🗺️</div><div class="qa-label">Pesan Ride</div></div>
+            <div class="qa-btn" onclick="goTo('screen-history')"><div class="qa-icon">📋</div><div class="qa-label">Riwayat</div></div>
+            <div class="qa-btn" onclick="goTo('screen-driver-list')"><div class="qa-icon">🔍</div><div class="qa-label">Cari Driver</div></div>
+            <div class="qa-btn" onclick="goTo('screen-profile')"><div class="qa-icon">👤</div><div class="qa-label">Profil</div></div>
+            <div class="qa-btn" onclick="switchMode()"><div class="qa-icon">🛵</div><div class="qa-label">Jadi Driver</div></div>
+            <div class="qa-btn" onclick="showToast('🔔 Notifikasi aktif!')"><div class="qa-icon">🔔</div><div class="qa-label">Notifikasi</div></div>
+          </div>
+        </div>
+
+        <!-- ══ ADS BANNER PENUMPANG (10% layar, custom dari DB/manual) ══ -->
+        <div class="ads-banner-container" id="ads-home" style="margin:8px 16px;border-radius:12px;border:1px solid var(--border);">
+          <div class="ads-banner-inner">
+            <div id="ads-home-content" class="ads-custom-content">
+              <!-- Diisi dinamis dari loadAdsConfig() -->
+              <div class="ads-placeholder" id="ads-home-placeholder">⏳ Memuat iklan...</div>
+            </div>
+            <!-- Slot AdSense (aktifkan saat live):
+            <ins class="adsbygoogle ads-adsense-slot"
+                 style="display:block;width:100%;height:100%;"
+                 data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
+                 data-ad-slot="XXXXXXXXXX"
+                 data-ad-format="auto"
+                 data-full-width-responsive="true"></ins>
+            -->
+          </div>
+          <button class="ads-close-btn" onclick="document.getElementById('ads-home').style.display='none'" title="Tutup">✕</button>
+        </div>
+
+        <!-- ══ PROMO SPACE (pengganti promo banner, 10% halaman, custom dari DB/manual) ══ -->
+        <div class="promo-space" id="promo-space-home" style="margin:8px 16px;">
+          <div class="promo-space-inner">
+            <div id="promo-home-content" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;">
+              <!-- Diisi dinamis dari loadAdsConfig() -->
+              <div class="ads-placeholder">⏳ Memuat konten...</div>
+            </div>
+          </div>
+          <button class="ads-close-btn" onclick="document.getElementById('promo-space-home').style.display='none'" title="Tutup">✕</button>
+        </div>
+        <div class="home-section">
+          <div class="home-section-header">
+            <div class="home-section-title">📍 Rute Populer</div>
+            <div class="home-section-link" onclick="goTo('screen-booking')">Lihat semua</div>
+          </div>
+          <div class="trip-card" onclick="goTo('screen-booking')">
+            <div class="trip-icon to-school">🏫</div>
+            <div class="trip-info"><div class="trip-route">Rumah → SMAN 1 Widodaren</div><div class="trip-meta">⏱ ~15 menit · ~4.5 km</div></div>
+            <div class="trip-cost">Rp 5.000</div>
+          </div>
+          <div class="trip-card" onclick="goTo('screen-booking')">
+            <div class="trip-icon to-home">🏠</div>
+            <div class="trip-info"><div class="trip-route">SMAN 1 Widodaren → Rumah</div><div class="trip-meta">⏱ ~15 menit · ~4.5 km</div></div>
+            <div class="trip-cost">Rp 5.000</div>
+          </div>
+        </div>
+        <div class="home-section" style="padding-bottom:20px;">
+          <div class="home-section-header">
+            <div class="home-section-title">📜 Trip Terakhir</div>
+            <div class="home-section-link" onclick="goTo('screen-history')">Semua</div>
+          </div>
+          <div id="home-last-trip">
+            <div class="trip-card"><div class="trip-icon to-school">🛵</div><div class="trip-info"><div class="trip-route">Memuat riwayat...</div><div class="trip-meta">—</div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== BOOKING ==================== -->
+    <div class="screen has-nav" id="screen-booking">
+      <div class="booking-header"><div class="back-btn" onclick="goBack()">←</div><h2>🗺️ Pesan Ride</h2></div>
+      <div class="step-indicator">
+        <div class="step-item active" id="step-1"><div class="step-circle">1</div><div class="step-label">Lokasi</div></div>
+        <div class="step-line" id="step-line-1"></div>
+        <div class="step-item" id="step-2"><div class="step-circle">2</div><div class="step-label">Peta</div></div>
+        <div class="step-line" id="step-line-2"></div>
+        <div class="step-item" id="step-3"><div class="step-circle">3</div><div class="step-label">Jarak</div></div>
+        <div class="step-line" id="step-line-3"></div>
+        <div class="step-item" id="step-4"><div class="step-circle">4</div><div class="step-label">Biaya</div></div>
+      </div>
+      <div class="booking-body" id="booking-body">
+
+        <!-- ── KARTU LOKASI JEMPUT ── -->
+        <div class="location-card">
+          <div class="loc-header"><span style="font-size:20px;">📍</span><h3>Titik Penjemputan</h3><div class="loc-badge" id="pickup-mode-badge">GPS</div></div>
+          <div class="loc-point">
+            <div class="loc-dot-wrap"><div class="loc-dot origin"></div><div class="loc-line-seg"></div></div>
+            <div class="loc-info">
+              <div class="loc-label">Lokasi Jemput</div>
+              <div class="loc-addr" id="pickup-addr">Mendeteksi lokasi...</div>
+              <div class="loc-coords" id="pickup-coords">—</div>
+            </div>
+          </div>
+          <div class="loc-point" style="border-bottom:none;">
+            <div class="loc-dot-wrap"><div class="loc-dot dest"></div></div>
+            <div class="loc-info"><div class="loc-label">Tujuan</div><div class="loc-addr" id="dest-addr">SMAN 1 Widodaren</div></div>
+          </div>
+          <!-- Input Manual Jemput (tampil di mode custom) -->
+          <div id="pickup-manual-wrap" class="hidden" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);">
+            <div style="font-size:11px;font-weight:800;color:var(--text-muted);text-transform:uppercase;margin-bottom:8px;">📌 Input Manual Lokasi Jemput</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+              <div>
+                <div style="font-size:10px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">Latitude</div>
+                <input class="form-input" type="number" step="any" id="pickup-lat-manual" placeholder="-7.3799" style="font-size:13px;padding:10px 12px;" oninput="onPickupManualChange()">
+              </div>
+              <div>
+                <div style="font-size:10px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">Longitude</div>
+                <input class="form-input" type="number" step="any" id="pickup-lng-manual" placeholder="111.2126" style="font-size:13px;padding:10px 12px;" oninput="onPickupManualChange()">
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button onclick="getLocation()" style="flex:1;padding:9px;border-radius:var(--radius-md);background:var(--success);color:white;font-size:12px;font-weight:700;cursor:pointer;border:none;">📡 GPS Saat Ini</button>
+              <button onclick="syncPickupManual()" style="flex:1;padding:9px;border-radius:var(--radius-md);background:var(--secondary);color:white;font-size:12px;font-weight:700;cursor:pointer;border:none;">🗺️ Sync Peta</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── PILIH TUJUAN ── -->
+        <div class="location-card">
+          <div class="loc-header"><span style="font-size:20px;">🎯</span><h3>Pilih Tujuan</h3></div>
+          <div class="dest-options">
+            <div class="dest-opt selected" id="dest-school" onclick="selectDest('school',this)"><div class="do-icon">🏫</div><div class="do-label">Sekolah</div></div>
+            <div class="dest-opt" id="dest-home" onclick="selectDest('home',this)"><div class="do-icon">🏠</div><div class="do-label">Rumah</div></div>
+            <div class="dest-opt" id="dest-custom" onclick="selectDest('custom',this)"><div class="do-icon">📌</div><div class="do-label">Custom<br><span style="font-size:9px;color:var(--danger);font-weight:800;">Ekspedisi</span></div></div>
+          </div>
+
+          <!-- ── PANEL CUSTOM (v11) — tampil saat pilih Custom/Ekspedisi ── -->
+          <div id="custom-panel" class="hidden" style="margin-top:14px;padding:14px;background:rgba(239,71,111,0.05);border-radius:var(--radius-md);border:2px solid rgba(239,71,111,0.2);">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;">
+              <span style="font-size:16px;">🚚</span>
+              <span style="font-size:12px;font-weight:800;color:var(--danger);">MODE EKSPEDISI — Tarif 2× (Rp 1.000/km)</span>
+            </div>
+            <p style="font-size:11px;color:var(--text-muted);margin-bottom:12px;line-height:1.5;">Tujuan tidak searah dengan sekolah. Driver akan antar ke lokasi custom. Tarif ekspedisi berlaku.</p>
+
+            <!-- Pencarian nama lokasi -->
+            <div style="margin-bottom:10px;">
+              <div style="font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:6px;">🔍 Cari Lokasi Tujuan</div>
+              <div style="display:flex;gap:8px;">
+                <input class="form-input" type="text" id="custom-search-text" placeholder="Nama tempat, jalan, desa..." style="font-size:13px;padding:10px 12px;flex:1;">
+                <button onclick="searchCustomLocation()" style="padding:10px 14px;border-radius:var(--radius-md);background:var(--primary);color:white;font-size:13px;font-weight:700;cursor:pointer;border:none;white-space:nowrap;">Cari 🔍</button>
+              </div>
+              <div id="custom-search-results" class="hidden" style="margin-top:8px;background:var(--surface);border-radius:var(--radius-md);border:1px solid var(--border);max-height:150px;overflow-y:auto;"></div>
+            </div>
+
+            <!-- Input lat/lng manual tujuan custom -->
+            <div style="font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:6px;">📌 Atau Input Manual Koordinat Tujuan</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+              <div>
+                <div style="font-size:10px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">Latitude</div>
+                <input class="form-input" type="number" step="any" id="custom-dest-lat" placeholder="-7.38xx" style="font-size:13px;padding:10px 12px;" oninput="onCustomDestChange()">
+              </div>
+              <div>
+                <div style="font-size:10px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">Longitude</div>
+                <input class="form-input" type="number" step="any" id="custom-dest-lng" placeholder="111.21xx" style="font-size:13px;padding:10px 12px;" oninput="onCustomDestChange()">
+              </div>
+            </div>
+            <div style="font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:6px;">🏷️ Nama / Keterangan Tujuan</div>
+            <input class="form-input" type="text" id="custom-dest-label" placeholder="Contoh: Pasar Widodaren, Apotek Sehat..." style="font-size:13px;padding:10px 12px;margin-bottom:10px;">
+
+            <!-- Tombol sinkronisasi -->
+            <button onclick="syncCustomToMap()" style="width:100%;padding:12px;border-radius:var(--radius-md);background:linear-gradient(135deg,var(--secondary),#0A1628);color:white;font-size:13px;font-weight:800;cursor:pointer;border:none;display:flex;align-items:center;justify-content:center;gap:8px;">
+              🗺️ Sinkronkan dengan Peta & Hitung Biaya
+            </button>
+            <div id="custom-sync-status" style="text-align:center;font-size:11px;color:var(--text-muted);margin-top:6px;"></div>
+          </div>
+        </div>
+
+        <!-- ── PETA RUTE ── -->
+        <div class="location-card">
+          <div class="loc-header"><span style="font-size:20px;">🗺️</span><h3>Peta Rute</h3></div>
+          <div id="peta-booking"></div>
+          <div style="display:flex;gap:8px;margin-top:12px;">
+            <button class="btn-primary" onclick="getLocation()" style="flex:1;">📍 Deteksi GPS</button>
+            <button onclick="syncCustomToMap()" id="btn-sync-map" style="flex:1;padding:13px;border-radius:var(--radius-lg);background:var(--secondary);color:white;font-size:14px;font-weight:700;cursor:pointer;border:none;display:none;">🗺️ Sync Map</button>
+          </div>
+        </div>
+
+        <!-- ── ESTIMASI BIAYA ── -->
+        <div class="location-card" id="fare-card" style="display:none;">
+          <div class="loc-header"><span style="font-size:20px;">💰</span><h3>Estimasi Biaya</h3></div>
+          <div class="fare-estimate">
+            <div class="fare-row"><span class="fr-label">Jarak</span><span class="fr-val" id="fare-dist">— km</span></div>
+            <div class="fare-row"><span class="fr-label">Mode</span><span class="fr-val" id="fare-mode-label">Reguler (Rp 500/km)</span></div>
+            <div class="fare-row"><span class="fr-label">Subtotal</span><span class="fr-val" id="fare-per-km">Rp —</span></div>
+            <div class="fare-row"><span class="fr-label">Admin Fee (5%)</span><span class="fr-val" id="fare-admin-fee">Rp —</span></div>
+            <div class="fare-row total"><span class="fr-label">Total Bayar</span><span class="fr-val" id="fare-total">Rp —</span></div>
+          </div>
+          <div id="fare-ekspedisi-note" class="hidden" style="background:rgba(239,71,111,0.08);border-radius:8px;padding:10px;margin-bottom:10px;font-size:11px;color:var(--danger);font-weight:700;line-height:1.5;">
+            🚚 Tarif ekspedisi berlaku karena tujuan custom/tidak searah sekolah.
+          </div>
+          <button class="btn-primary" onclick="goToOrderSummary()" style="margin-top:8px;">Lanjut ke Ringkasan →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== ORDER SUMMARY ==================== -->
+    <div class="screen has-nav" id="screen-order-summary">
+      <div class="booking-header"><div class="back-btn" onclick="goBack()">←</div><h2>📋 Ringkasan Order</h2></div>
+      <div style="flex:1;overflow-y:auto;padding-bottom:20px;">
+        <div class="summary-card">
+          <h3>🧾 Detail Pemesanan</h3>
+          <div class="summary-row"><span class="sr-key">Nama</span><span class="sr-val" id="sum-name">—</span></div>
+          <div class="summary-row"><span class="sr-key">NIS</span><span class="sr-val" id="sum-class">—</span></div>
+          <div class="summary-row"><span class="sr-key">Jemput</span><span class="sr-val" id="sum-pickup">—</span></div>
+          <div class="summary-row"><span class="sr-key">Tujuan</span><span class="sr-val" id="sum-dest">—</span></div>
+          <div class="summary-row"><span class="sr-key">Link Maps</span><span class="sr-val" id="sum-maps" style="color:var(--primary);cursor:pointer;" onclick="openMaps()">Buka Maps 📍</span></div>
+          <div class="summary-row"><span class="sr-key">Jarak</span><span class="sr-val" id="sum-dist">—</span></div>
+          <div class="summary-row"><span class="sr-key">Mode</span><span class="sr-val" id="sum-mode">Reguler</span></div>
+          <div class="summary-row"><span class="sr-key">Total</span><span class="sr-val price" id="sum-total">—</span></div>
+        </div>
+        <div class="copy-btn-wrap">
+          <button class="btn-copy" id="copy-btn" onclick="copyTransaction()"><span>📋</span><span id="copy-btn-text">Copy Teks Transaksi</span></button>
+        </div>
+        <div style="margin:0 16px 12px;">
+          <button class="btn-find-driver" onclick="goTo('screen-driver-list')">🔍 Cari Driver Sekarang</button>
+        </div>
+        <div style="margin:0 16px;background:rgba(255,209,102,0.15);border-radius:var(--radius-md);padding:14px;border:2px solid rgba(255,209,102,0.4);">
+          <p style="font-size:12px;color:var(--text-muted);line-height:1.6;">💡 <strong>Cara Pesan:</strong> Salin teks → Cari driver → Buka WA driver → Paste teks → Setujui → Selesai!</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== DRIVER LIST ==================== -->
+    <div class="screen has-nav" id="screen-driver-list">
+      <div class="driver-list-header">
+        <div style="display:flex;align-items:center;gap:12px;"><div class="back-btn" onclick="goBack()">←</div><h2 style="font-size:18px;font-weight:800;">🔍 Pilih Driver</h2></div>
+        <div class="driver-filter-info" id="driver-filter-chips">
+          <div class="filter-chip active">🏫 SMAN 1 Widodaren</div>
+          <div class="filter-chip active">📍 Dalam jangkauan</div>
+        </div>
+      </div>
+      <div style="flex:1;overflow-y:auto;">
+        <div class="drivers-grid" id="drivers-grid"></div>
+      </div>
+    </div>
+
+    <!-- ==================== CHAT REDIRECT ==================== -->
+    <div class="screen" id="screen-chat-redirect">
+      <div class="chat-redirect-content">
+        <div class="wa-big-icon">💬</div>
+        <h2>Hubungi Driver via WhatsApp</h2>
+        <p>Kamu akan diarahkan ke WhatsApp. Paste teks transaksi ke chat driver.</p>
+        <div class="chat-steps">
+          <div class="chat-step"><div class="chat-step-num">1</div><div class="chat-step-text">WhatsApp driver akan terbuka otomatis</div></div>
+          <div class="chat-step"><div class="chat-step-num">2</div><div class="chat-step-text">Paste teks transaksi yang sudah disalin</div></div>
+          <div class="chat-step"><div class="chat-step-num">3</div><div class="chat-step-text">Tunggu konfirmasi dari driver</div></div>
+          <div class="chat-step"><div class="chat-step-num">4</div><div class="chat-step-text">Kembali ke Gonceng setelah selesai diantar</div></div>
+        </div>
+
+        <!-- Tombol utama -->
+        <button class="btn-back-confirm" onclick="goTo('screen-confirmation')">✅ Sudah Diantar? Konfirmasi di sini</button>
+
+        <!-- ── PANEL TIDAK ADA RESPON DRIVER (v11) ── -->
+        <div style="margin-top:16px;width:100%;background:rgba(255,255,255,0.1);border-radius:var(--radius-lg);padding:16px;backdrop-filter:blur(8px);">
+          <div style="font-size:12px;font-weight:800;color:rgba(255,255,255,0.7);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;">⏳ Driver Tidak Merespon?</div>
+
+          <!-- Catatan opsional (tidak wajib diisi) -->
+          <div style="margin-bottom:10px;">
+            <div style="font-size:11px;color:rgba(255,255,255,0.5);margin-bottom:6px;">📝 Catatan (opsional — tidak wajib diisi)</div>
+            <input type="text" id="cancel-note" placeholder="Misal: tidak ada respon 10 menit..." style="width:100%;padding:10px 12px;border-radius:var(--radius-md);background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.25);color:white;font-size:13px;font-weight:600;outline:none;" oninput="">
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <!-- Tombol Batalkan Transaksi -->
+            <button onclick="cancelTransaction()" style="padding:13px 10px;border-radius:var(--radius-lg);background:rgba(239,71,111,0.85);color:white;font-size:13px;font-weight:800;cursor:pointer;border:2px solid rgba(239,71,111,0.5);transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:4px;">
+              <span style="font-size:18px;">❌</span>
+              <span>Batalkan<br>Transaksi</span>
+            </button>
+            <!-- Tombol Ganti Driver -->
+            <button onclick="changeDriver()" style="padding:13px 10px;border-radius:var(--radius-lg);background:rgba(255,209,102,0.85);color:#333;font-size:13px;font-weight:800;cursor:pointer;border:2px solid rgba(255,209,102,0.5);transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:4px;">
+              <span style="font-size:18px;">🔄</span>
+              <span>Ganti<br>Driver Lain</span>
+            </button>
+          </div>
+          <p style="font-size:10px;color:rgba(255,255,255,0.4);text-align:center;margin-top:10px;line-height:1.5;">
+            Membatalkan tidak akan dikenakan biaya. Kamu bebas memilih driver lain kapan saja.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== CONFIRMATION ==================== -->
+    <div class="screen" id="screen-confirmation">
+      <div class="confirm-content">
+        <div class="ripple-wrap"><div class="ripple-ring"></div><div class="ripple-ring"></div><div class="ripple-ring"></div><div class="ripple-center">✅</div></div>
+        <h2>Konfirmasi Trip Selesai</h2>
+        <p>Tekan tombol di bawah untuk mengonfirmasi kamu sudah sampai tujuan.</p>
+        <button class="btn-confirm-done" onclick="confirmTripDone()"><span>✅</span> Konfirmasi Selesai</button>
+        <button class="btn-secondary" onclick="goBack()" style="margin-top:12px;border-radius:var(--radius-lg);">Belum Selesai</button>
+      </div>
+    </div>
+
+    <!-- ==================== HISTORY ==================== -->
+    <div class="screen has-nav" id="screen-history">
+      <div class="history-header"><h2>📋 Riwayat Trip</h2></div>
+      <div style="flex:1;overflow-y:auto;"><div class="history-list" id="history-list"></div></div>
+    </div>
+
+    <!-- ==================== PROFILE ==================== -->
+    <div class="screen has-nav" id="screen-profile">
+      <div style="flex:1;overflow-y:auto;padding-bottom:20px;">
+        <div class="profile-header">
+          <div class="profile-avatar" id="prof-avatar">👤</div>
+          <div class="profile-name" id="prof-name">Nama Pengguna</div>
+          <div class="profile-class" id="prof-class">SMAN 1 Widodaren</div>
+        </div>
+        <div class="profile-stats">
+          <div class="profile-stat"><div class="ps-val" id="prof-trips">0</div><div class="ps-label">Total Trip</div></div>
+          <div class="profile-stat"><div class="ps-val" id="prof-rating">—</div><div class="ps-label">Rating</div></div>
+          <div class="profile-stat"><div class="ps-val" id="prof-status">⏳</div><div class="ps-label">Status</div></div>
+        </div>
+        <div class="profile-section" style="margin-top:20px;">
+          <div class="profile-section-title">Informasi Akun</div>
+          <div class="profile-item"><div class="pi-icon">📧</div><div class="pi-info"><div class="pi-label">Email</div><div class="pi-sub" id="prof-email">—</div></div><div class="pi-arrow">›</div></div>
+          <div class="profile-item"><div class="pi-icon">📱</div><div class="pi-info"><div class="pi-label">Nomor HP</div><div class="pi-sub" id="prof-wa">—</div></div><div class="pi-arrow">›</div></div>
+          <div class="profile-item"><div class="pi-icon">🏫</div><div class="pi-info"><div class="pi-label">Sekolah</div><div class="pi-sub" id="prof-school">SMAN 1 Widodaren</div></div><div class="pi-arrow">›</div></div>
+          <div class="profile-item"><div class="pi-icon">📍</div><div class="pi-info"><div class="pi-label">Koordinat Rumah</div><div class="pi-sub" id="prof-coords">Belum diatur</div></div><div class="pi-arrow">›</div></div>
+        </div>
+        <div class="profile-section">
+          <div class="profile-section-title">Pengaturan</div>
+          <div class="profile-item" onclick="switchMode()"><div class="pi-icon">🛵</div><div class="pi-info"><div class="pi-label">Beralih ke Mode Driver</div><div class="pi-sub">Daftarkan diri sebagai pengemudi</div></div><div class="pi-arrow">›</div></div>
+          <div class="profile-item" onclick="logout()"><div class="pi-icon">🚪</div><div class="pi-info"><div class="pi-label" style="color:var(--danger);">Keluar</div><div class="pi-sub">Logout dari akun</div></div><div class="pi-arrow">›</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== DRIVER HOME ==================== -->
+    <div class="screen has-nav" id="screen-driver-home">
+      <div style="flex:1;overflow-y:auto;padding-bottom:20px;">
+        <div class="driver-header">
+          <div class="driver-header-blob db1"></div>
+          <div class="home-top-bar">
+            <div class="home-greeting">
+              <div class="hi-text">Mode Driver 🛵</div>
+              <div class="hi-name" id="driver-name">Nama Driver</div>
+              <div class="hi-school" id="driver-school">SMAN 1 Widodaren</div>
+            </div>
+            <div class="notif-btn" onclick="switchMode()">🧑‍🎓</div>
+          </div>
+        </div>
+
+        <div class="driver-status-toggle">
+          <div class="toggle-switch" id="driver-toggle" onclick="toggleDriverStatus()"><div class="toggle-knob"></div></div>
+          <div class="toggle-info"><h4 id="toggle-label">Offline</h4><p id="toggle-sub">Tap untuk mulai menerima penumpang</p></div>
+          <div class="status-dot" id="status-dot"></div>
+        </div>
+
+        <!-- ALARM PEMBAYARAN ADMIN FEE -->
+        <div class="alarm-card" id="alarm-card">
+          <div class="alarm-header">
+            <span style="font-size:18px;">⏰</span>
+            <h4>Pengingat Setor Admin Fee</h4>
+            <div class="alarm-toggle-wrap">
+              <div class="alarm-toggle weekly selected" id="alarm-weekly" onclick="setAlarmMode('weekly')">Mingguan</div>
+              <div class="alarm-toggle monthly" id="alarm-monthly" onclick="setAlarmMode('monthly')">Bulanan</div>
+            </div>
+          </div>
+          <div class="alarm-next" id="alarm-next-text">Pengingat berikutnya: <strong id="alarm-next-date">—</strong></div>
+          <div id="alarm-due-warning" class="hidden" style="margin-top:8px;padding:8px;background:rgba(239,71,111,0.1);border-radius:8px;font-size:12px;color:var(--danger);font-weight:700;">
+            ⚠️ Fee admin sudah jatuh tempo! Segera setor ke admin sekolah.
+          </div>
+          <button class="alarm-cta" onclick="showToast('📲 Hubungi admin sekolah untuk konfirmasi setoran','warning')">
+            💳 Setor Sekarang
+          </button>
+        </div>
+
+        <div class="admin-fee-card">
+          <h4>🧾 Akumulasi Tagihan Administrasi</h4>
+          <div class="fee-row"><span class="fee-label">Trip bulan ini</span><span class="fee-val" id="fee-trips">0 trip</span></div>
+          <div class="fee-row"><span class="fee-label">Total penghasilan</span><span class="fee-val" id="fee-income">Rp 0</span></div>
+          <div class="fee-row"><span class="fee-label">Rate fee admin</span><span class="fee-val" id="fee-rate">5%</span></div>
+          <div class="fee-row total"><span class="fee-label">Total Fee Terakumulasi</span><span class="fee-val" id="fee-total-admin">Rp 0</span></div>
+          <div class="fee-row"><span class="fee-label" style="color:var(--success);font-weight:700;">✅ Sudah Disetor</span><span class="fee-val" style="color:var(--success);" id="fee-paid">Rp 0</span></div>
+          <div class="fee-row"><span class="fee-label" style="color:var(--danger);font-weight:700;">⚠️ Belum Disetor</span><span class="fee-val" style="color:var(--danger);" id="fee-unpaid">Rp 0</span></div>
+        </div>
+
+        <!-- ══ ADS BANNER DRIVER (10% layar, custom dari DB/manual) ══ -->
+        <div class="ads-banner-container" id="ads-driver" style="margin:0 16px 14px;border-radius:12px;border:1px solid var(--border);">
+          <div class="ads-banner-inner">
+            <div id="ads-driver-content" class="ads-custom-content">
+              <div class="ads-placeholder" id="ads-driver-placeholder">⏳ Memuat iklan...</div>
+            </div>
+          </div>
+          <button class="ads-close-btn" onclick="document.getElementById('ads-driver').style.display='none'" title="Tutup">✕</button>
+        </div>
+
+        <div class="driver-trips-section">
+          <div class="home-section-header" style="margin-bottom:12px;">
+            <div class="home-section-title">📜 Riwayat Trip Driver</div>
+          </div>
+          <div id="driver-trip-list"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end main-content -->
+</div><!-- end app -->
+
+<!-- BOTTOM NAV -->
+<nav id="bottom-nav">
+  <div class="bnav-item active" id="bnav-home" onclick="bnavClick('screen-home','bnav-home')"><div class="bnav-icon">🏠</div><div class="bnav-label">Beranda</div></div>
+  <div class="bnav-item" id="bnav-booking" onclick="bnavClick('screen-booking','bnav-booking')"><div class="bnav-icon">🗺️</div><div class="bnav-label">Pesan</div></div>
+  <div class="bnav-item" id="bnav-history" onclick="bnavClick('screen-history','bnav-history')"><div class="bnav-icon">📋</div><div class="bnav-label">Riwayat</div></div>
+  <div class="bnav-item" id="bnav-profile" onclick="bnavClick('screen-profile','bnav-profile')"><div class="bnav-icon">👤</div><div class="bnav-label">Profil</div></div>
+</nav>
+
+<!-- LOADING -->
+<div id="loading-overlay"><div class="loading-spinner"></div><div class="loading-text" id="loading-text">Memuat...</div></div>
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!--
+================================================================================
+GONCENG v12 -- PANDUAN WARNA KOMENTAR
+(Konvensi warna editor kode: VS Code, Sublime Text, buku pemrograman)
+
+[HITAM]      HTML      <div>, <button>, <input> -- Struktur halaman
+[HIJAU]      CSS       /* ... */ -- Styling & tampilan (warna, ukuran, layout)
+[BIRU/MIRING] JS       // komentar -- Logika & fungsi JavaScript
+[MERAH]      GANTI!    Isian wajib diganti: URL GAS, ID Spreadsheet, Client ID
+[ABU-ABU]    Keterangan Penjelasan teknis cara kerja kode
+[HIJAU MUDA] Non-coding Identitas & catatan versi (aman dihapus, tidak pengaruhi fungsi)
+
+FILE TERKAIT:
+  gonceng-v12.html   = Aplikasi utama (file ini)
+  gonceng-v12.gs     = Backend Google Apps Script
+  gonceng_db_v12-1   = Database Google Spreadsheet
+================================================================================
+-->
+<script>
+/* ================================================================
+   GONCENG v12 -- Tersinkron dengan gonceng_db_v12-1.xlsx
+   Auth  : Email/Password (SHA-256) + Google OAuth (GIS)
+   Sekolah: SMAN 1 Widodaren, Kec. Widodaren, Kab. Ngawi
+   File  : gonceng-v12.html + gonceng-v12.gs
+================================================================ */
+
+// == ISIAN WAJIB -- Ganti sebelum deploy! ==
+
+// [GANTI] GAS_URL — URL deploy Google Apps Script kamu
+//    Cara dapat: script.google.com → Deploy → Manage Deployments → copy URL
+//    Format   : https://script.google.com/macros/s/XXXX.../exec
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbzp5oXxSfoa2Pt-W1bRcAbAQrg1KG1Eurxgd9Ov3f4oOy__-NnXJXm9mztzDVjXv0VM/exec'; // * GANTI dengan URL deploy kamu
+
+// [GANTI] Koordinat Sekolah — ambil dari sheet "sekolah" kolom latitude/longitude
+//    Sheet DB: gonceng_db_v12-1 → sheet: sekolah → baris SCH-001
+const SEKOLAH_LAT  = -7.379897553058829;  // [GANTI] latitude SMAN 1 Widodaren
+const SEKOLAH_LNG  = 111.2126637940821;   // [GANTI] longitude SMAN 1 Widodaren
+const SEKOLAH_NAMA = 'SMAN 1 Widodaren';  // [GANTI] nama_sekolah di sheet sekolah
+
+// [JS] TARIF — Nilai default di sini dipakai sebelum data dari GAS tersedia
+//   Nilai aktual diambil dari sheet tarif_config (DB) via apiCall('getTarifConfig')
+//   Kolom DB: config_key → config_value (sheet: tarif_config)
+let TARIF = {
+  per_km:             500,  // [DB] tarif_config.tarif_per_km
+  ekspedisi:         1000,  // [DB] tarif_config.tarif_ekspedisi (2× reguler)
+  minimum:           1000,  // [DB] tarif_config.tarif_minimum
+  cash_bulat:         500,  // [DB] tarif_config.cash_bulat_per
+  admin_fee_pct:        5,  // [DB] tarif_config.admin_fee_pct (%)
+  deviasi_default_km:   1,  // [DB] tarif_config.deviasi_default_km
+  max_radius_match:   0.5,  // [DB] tarif_config.max_radius_match
+  alarm_admin_hari:     7,  // [DB] tarif_config.alarm_admin_hari (7=mingguan/30=bulanan)
+};
+
+// [JS] APP STATE — Data sementara yang hidup di memori selama app berjalan
+//   Tidak tersimpan permanen; saat reload halaman, state direset.
+//   Session user (login) disimpan di localStorage browser.
+let state = {
+  currentScreen: 'screen-splash',
+  screenHistory: [],
+  user: null,
+  sessionToken: null,
+  isDriverMode: false,
+  driverOnline: false,
+  pickup: { lat: null, lng: null, addr: 'Mendeteksi...' },
+  dest: { type: 'sekolah', label: SEKOLAH_NAMA, lat: SEKOLAH_LAT, lng: SEKOLAH_LNG },
+  fareCalc: { dist: 0, total: 0, metode: 'cash' },
+  selectedDriver: null,
+  activeBookingId: null,
+  transactionText: '',
+  onboardStep: 0,
+  driversCache: [],
+  historyCache: [],
+  driverTripsCache: [],
+  adminFeeCache: { total_fee:0, total_income:0, trip_count:0, paid:0, unpaid:0 },
+  alarmMode: 'weekly', // 'weekly' | 'monthly'
+  pendingGoogleData: null,
+};
+
+const onboardSlides = [
+  { emoji:'🔒', title:'Aman & <em>Terverifikasi</em>', desc:'Hanya siswa dari sekolah yang sama yang bisa bergabung. Semua pengguna terverifikasi dan aman.' },
+  { emoji:'🛵', title:'Gonceng <em>Sesama Teman</em>', desc:'Temukan driver dari sekolah dan gender yang sama, dalam radius dekat rumahmu.' },
+  { emoji:'💸', title:'Hemat & <em>Transparan</em>', desc:'Biaya terbuka, tidak ada markup. Bayar langsung ke driver, fee kecil ke sekolah.' },
+];
+
+/* ================================================================
+   🔵 JS — apiCall(action, data)
+   Fungsi utama komunikasi HTML ↔ Google Apps Script (GAS)
+   Cara kerja:
+   1. HTML encode JSON payload ke URL parameter
+   2. Kirim GET request ke GAS_URL
+   3. GAS (file .gs) proses action, baca/tulis Spreadsheet
+   4. GAS return JSON → HTML parse dan gunakan
+   Daftar action: lihat sheet gas_actions di spreadsheet DB
+   atau baca file gonceng-v12.gs
+================================================================ */
+async function apiCall(action, data = {}) {
+  if (!GAS_URL || GAS_URL.length < 30) {
+    console.error('[GAS] GAS_URL belum dikonfigurasi. Isi const GAS_URL dengan URL deploy GAS kamu.');
+    showToast('⚠️ GAS belum dikonfigurasi. Hubungi admin.', 'warning');
+    return { success: false, error: 'GAS_URL belum dikonfigurasi' };
+  }
+  try {
+    const payload = { action, ...data };
+    if (state.sessionToken) payload._session = state.sessionToken;
+
+    const encoded = encodeURIComponent(JSON.stringify(payload));
+    const url = GAS_URL + '?payload=' + encoded;
+
+    // Timeout 15 detik — agar tidak stuck jika GAS lambat
+    const controller = new AbortController();
+    const timeoutId  = setTimeout(() => controller.abort(), 15000);
+
+    const res = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+
+    if (!text || text.trim() === '') throw new Error('GAS mengembalikan respons kosong');
+
+    if (text.trim().startsWith('<')) {
+      console.error('[GAS HTML Error]', text.substring(0, 200));
+      throw new Error('GAS error. Pastikan: Deploy as Web App · Execute as Me · Anyone can access · Re-deploy setelah edit kode.');
+    }
+
+    return JSON.parse(text);
+  } catch(e) {
+    if (e.name === 'AbortError') {
+      console.error('[GAS Timeout]', action);
+      return { success: false, error: 'Koneksi timeout (>15 detik). Cek internet dan coba lagi.' };
+    }
+    console.error('[GAS Error]', action, e.message);
+    return { success: false, error: e.message };
+  }
+}
+
+/* ================================================================
+   NAVIGATION
+================================================================ */
+function goTo(screenId, isBack = false) {
+  try {
+    const next = document.getElementById(screenId);
+    if (!next) {
+      console.error('[goTo] Screen tidak ditemukan:', screenId);
+      return;
+    }
+    if (!isBack && state.currentScreen !== screenId)
+      state.screenHistory.push(state.currentScreen);
+    document.querySelectorAll('.screen.active').forEach(s => s.classList.remove('active','slide-back'));
+    next.classList.add('active');
+    if (isBack) next.classList.add('slide-back');
+    state.currentScreen = screenId;
+    updateNav(screenId);
+    onScreenEnter(screenId);
+  } catch(e) {
+    console.error('[goTo] Error:', e.message);
+  }
+}
+
+function goBack() {
+  if (!state.screenHistory.length) return;
+  goTo(state.screenHistory.pop(), true);
+}
+
+function updateNav(screenId) {
+  // Screen yang tidak butuh nav (termasuk semua screen pra-login)
+  const noNavScreens = [
+    'screen-splash',
+    'screen-onboard',
+    'screen-splash-interstitial',
+    'screen-auth',
+    'screen-chat-redirect',
+    'screen-confirmation'
+  ];
+
+  const bnav = document.getElementById('bottom-nav');
+  if (!bnav) return;
+
+  // Sembunyikan nav jika screen tidak butuh ATAU user belum login
+  if (noNavScreens.includes(screenId) || !state.user) {
+    bnav.style.display = 'none';
+    return;
+  }
+
+  // User sudah login dan screen butuh nav → tampilkan
+  bnav.style.display = 'flex';
+
+  // Set active item
+  document.querySelectorAll('.bnav-item').forEach(i => i.classList.remove('active'));
+  const navMap = {
+    'screen-home':        'bnav-home',
+    'screen-booking':     'bnav-booking',
+    'screen-history':     'bnav-history',
+    'screen-profile':     'bnav-profile',
+    'screen-driver-home': 'bnav-home'
+  };
+  if (navMap[screenId]) document.getElementById(navMap[screenId])?.classList.add('active');
+
+  // Sidebar
+  document.querySelectorAll('.sidebar-nav-item').forEach(i => i.classList.remove('active'));
+  const sidebarTarget = document.querySelector(`.sidebar-nav-item[data-target="${screenId}"]`);
+  if (sidebarTarget) sidebarTarget.classList.add('active');
+}
+
+function bnavClick(screen, bnavId) {
+  if (!state.user) { showToast('❌ Silakan login dulu', 'error'); return; }
+  document.querySelectorAll('.bnav-item').forEach(i => i.classList.remove('active'));
+  document.getElementById(bnavId)?.classList.add('active');
+  state.screenHistory = [];
+  goTo(screen);
+}
+
+function sidebarNav(screenId, el) {
+  if (!state.user) { showToast('❌ Silakan login dulu', 'error'); return; }
+  document.querySelectorAll('.sidebar-nav-item').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+  state.screenHistory = [];
+  goTo(screenId);
+}
+
+function onScreenEnter(screenId) {
+  // Screen yang boleh diakses tanpa login
+  const publicScreens = [
+    'screen-splash',
+    'screen-onboard',
+    'screen-splash-interstitial',
+    'screen-auth'
+  ];
+  if (!state.user && !publicScreens.includes(screenId)) {
+    goTo('screen-auth');
+    return;
+  }
+  if (screenId === 'screen-booking')       initMap();
+  if (screenId === 'screen-driver-list')   loadAndRenderDriverList();
+  if (screenId === 'screen-history')       loadAndRenderHistory();
+  if (screenId === 'screen-driver-home')   loadAndRenderDriverDashboard();
+  if (screenId === 'screen-order-summary') fillOrderSummary();
+  if (screenId === 'screen-profile')       fillProfile();
+  if (screenId === 'screen-home' || screenId === 'screen-driver-home') fillHomeProfile();
+}
+
+/* ================================================================
+   ONBOARDING
+================================================================ */
+function nextOnboard() {
+  state.onboardStep++;
+  if (state.onboardStep >= onboardSlides.length) {
+    try { localStorage.setItem('gonceng_v12_onboarded', '1'); } catch(e){}
+    _autoLoginDone = true; // User baru — tidak perlu auto-login
+    goTo('screen-splash-interstitial');
+    loadSplashInterstitial();
+    return;
+  }
+  const s = onboardSlides[state.onboardStep];
+  document.getElementById('ob-emoji').textContent = s.emoji;
+  document.getElementById('ob-title').innerHTML = s.title;
+  document.getElementById('ob-desc').textContent = s.desc;
+  document.querySelectorAll('.onboard-dot').forEach((d,i) => d.classList.toggle('active', i === state.onboardStep));
+}
+
+/* ================================================================
+   AUTH v12 — Email/Password + Google (TANPA OTP)
+================================================================ */
+function switchAuthTab(tab) {
+  document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+  document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+  document.getElementById('panel-login').classList.toggle('hidden', tab !== 'login');
+  document.getElementById('panel-register').classList.toggle('hidden', tab !== 'register');
+  document.getElementById('panel-google-complete').classList.add('hidden');
+}
+
+function toggleEye(inputId, btn) {
+  const inp = document.getElementById(inputId);
+  if (inp.type === 'password') { inp.type = 'text'; btn.textContent = '🙈'; }
+  else { inp.type = 'password'; btn.textContent = '👁️'; }
+}
+
+// JS -- doLogin() — Login dengan email + password
+//   GAS action: loginPassword
+//   Password di-hash SHA-256 di sisi client (tidak kirim plain text)
+//   Setelah sukses: session token disimpan di localStorage
+//   ** PENGARUH PERUBAHAN: Jika field "email" atau "password_hash"
+//   di sheet users diubah strukturnya, fungsi ini perlu disesuaikan.
+async function doLogin() {
+  const identifier = document.getElementById('login-identifier').value.trim();
+  const password   = document.getElementById('login-password').value;
+  if (!identifier || !password) { showToast('❌ Isi email/username dan password','error'); return; }
+
+  showLoading('Masuk...');
+  const res = await apiCall('loginPassword', { email: identifier, password });
+  hideLoading();
+
+  if (res.success && res.user) {
+    loginSuccess(res.user, res.session_token);
+  } else {
+    showToast('❌ ' + (res.error || 'Login gagal'), 'error');
+  }
+}
+
+// JS -- submitRegister() — Daftar akun baru
+//   GAS action: register
+//   Data dikirim: nama_lengkap, nis_nisn, sekolah_id, gender, email,
+//                 password (hash), no_wa, role, home_lat, home_lng
+//   Kolom DB tujuan: sheet users (semua field di atas)
+//   ** PERLU TAMBAHKAN: Pilihan daftar sebagai driver (toggle role)
+//   ** PENGARUH PERUBAHAN: Jika kolom sheet users bertambah,
+//   tambahkan juga di sini dan di GAS function register()
+async function submitRegister() {
+  const nama_lengkap = document.getElementById('reg-name').value.trim();
+  const nis_nisn     = document.getElementById('reg-nis').value.trim();
+  const sekolah_id   = document.getElementById('reg-school').value;
+  const gender       = document.getElementById('reg-gender').value;
+  const email        = document.getElementById('reg-email').value.trim();
+  const password     = document.getElementById('reg-password').value;
+  const no_wa        = document.getElementById('reg-wa').value.trim();
+  const role         = 'siswa'; // v11: semua daftar siswa, bisa switch ke driver via toggle
+  const home_lat     = document.getElementById('reg-home-lat')?.value.trim() || '';
+  const home_lng     = document.getElementById('reg-home-lng')?.value.trim() || '';
+  const sch_lat      = document.getElementById('reg-sch-lat')?.value || SEKOLAH_LAT;
+  const sch_lng      = document.getElementById('reg-sch-lng')?.value || SEKOLAH_LNG;
+
+  if (!nama_lengkap) { showToast('❌ Nama lengkap wajib diisi','error'); return; }
+  if (!email || !email.includes('@')) { showToast('❌ Email tidak valid','error'); return; }
+  if (!password || password.length < 6) { showToast('❌ Password minimal 6 karakter','error'); return; }
+  if (!sekolah_id) { showToast('❌ Pilih sekolah','error'); return; }
+
+  showLoading('Mendaftarkan akun...');
+  const res = await apiCall('register', {
+    nama_lengkap, nis_nisn, sekolah_id, gender, email, password,
+    no_wa: normalizeWA(no_wa), role,
+    home_lat: home_lat||'', home_lng: home_lng||'',
+    sekolah_lat_custom: sch_lat, sekolah_lng_custom: sch_lng,
+  });
+  hideLoading();
+
+  if (res.success) {
+    showToast('🎉 Akun berhasil dibuat!','success');
+    if (res.user) loginSuccess(res.user, res.session_token);
+    else showToast('❌ Data user tidak diterima dari server', 'error');
+  } else {
+    showToast('❌ ' + (res.error || 'Gagal daftar'), 'error');
+  }
+}
+
+// Deteksi GPS untuk form register (koordinat rumah)
+function getRegLocation() {
+  showLoading('Mendeteksi GPS...');
+  if (!navigator.geolocation) { hideLoading(); showToast('❌ GPS tidak tersedia','error'); return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      hideLoading();
+      const lat = pos.coords.latitude, lng = pos.coords.longitude;
+      const latEl = document.getElementById('reg-home-lat');
+      const lngEl = document.getElementById('reg-home-lng');
+      if (latEl) latEl.value = lat.toFixed(7);
+      if (lngEl) lngEl.value = lng.toFixed(7);
+      showToast('📍 GPS: ' + lat.toFixed(5) + ', ' + lng.toFixed(5), 'success');
+    },
+    () => { hideLoading(); showToast('⚠️ GPS gagal. Isi manual.','warning'); },
+    { timeout: 8000 }
+  );
+}
+
+
+async function handleGoogleCredential(googleData) {
+  showLoading('Memproses akun Google...');
+  const res = await apiCall('loginGoogle', {
+    google_sub:   googleData.google_sub,
+    google_email: googleData.google_email,
+    google_name:  googleData.google_name,
+  });
+  hideLoading();
+
+  if (res.success && res.user) {
+    loginSuccess(res.user, res.session_token);
+  } else if (res.error === 'google_incomplete') {
+    // Perlu melengkapi data
+    state.pendingGoogleData = googleData;
+    document.getElementById('panel-login').classList.add('hidden');
+    document.getElementById('panel-register').classList.add('hidden');
+    document.getElementById('panel-google-complete').classList.remove('hidden');
+    document.getElementById('google-name-preview').textContent = res.google_name || googleData.google_name;
+    document.getElementById('google-email-preview').textContent = res.google_email || googleData.google_email;
+    if (googleData.google_picture) {
+      const img = document.createElement('img');
+      img.src = googleData.google_picture;
+      document.getElementById('google-avatar').innerHTML = '';
+      document.getElementById('google-avatar').appendChild(img);
+    }
+  } else {
+    showToast('❌ ' + (res.error||'Google login gagal'),'error');
+  }
+}
+
+async function completeGoogleRegister() {
+  if (!state.pendingGoogleData) return;
+  const sekolah_id = document.getElementById('gc-school').value;
+  const role   = document.getElementById('gc-role').value;
+  const gender = document.getElementById('gc-gender').value;
+  const nis_nisn = document.getElementById('gc-nis').value.trim();
+  const no_wa  = document.getElementById('gc-wa').value.trim();
+  if (!sekolah_id) { showToast('❌ Pilih sekolah','error'); return; }
+  showLoading('Melengkapi pendaftaran...');
+  const res = await apiCall('loginGoogle', {
+    ...state.pendingGoogleData, sekolah_id, role, gender, nis_nisn,
+    no_wa: normalizeWA(no_wa),
+  });
+  hideLoading();
+  if (res.success && res.user) {
+    state.pendingGoogleData = null;
+    loginSuccess(res.user, res.session_token);
+  } else {
+    showToast('❌ '+(res.error||'Gagal melengkapi pendaftaran'),'error');
+  }
+}
+
+function loginSuccess(user, token) {
+  state.user = user;
+  state.sessionToken = token || null;
+  state.isDriverMode = (user.role === 'driver');
+  state.dest.label = user.nama_sekolah || SEKOLAH_NAMA;
+  state.dest.lat   = parseFloat(user.sekolah_lat || SEKOLAH_LAT);
+  state.dest.lng   = parseFloat(user.sekolah_lng || SEKOLAH_LNG);
+  // Simpan session ke localStorage + timestamp login
+  if (token) {
+    try {
+      localStorage.setItem('gonceng_v12_session', token);
+      localStorage.setItem('gonceng_v12_login_time', Date.now().toString());
+    } catch(e){}
+  }
+  // Auto-logout timer 3 jam (10800000 ms)
+  clearTimeout(window._autoLogoutTimer);
+  window._autoLogoutTimer = setTimeout(() => {
+    showToast('⏰ Sesi berakhir. Silakan login kembali.', 'warning');
+    setTimeout(() => logout(), 2000);
+  }, 3 * 60 * 60 * 1000);
+  apiCall('updateLastLogin', { user_id: user.user_id });
+  updateSidebarUser();
+  loadTarifConfig();
+  loadAdsConfig();
+  initAlarm();
+  // Tampilkan bottom-nav setelah login berhasil
+  const bnav = document.getElementById('bottom-nav');
+  if (bnav) bnav.style.display = 'flex';
+  if (state.isDriverMode) { applyDriverMode(); goTo('screen-driver-home'); }
+  else { applyStudentMode(); goTo('screen-home'); }
+}
+
+async function logout() {
+  clearTimeout(window._autoLogoutTimer);
+  showLoading('Keluar...');
+  try {
+    await apiCall('logout', { session_token: state.sessionToken, user_id: state.user?.user_id });
+  } catch(e) {}
+  hideLoading();
+  // Bersihkan storage
+  try {
+    localStorage.removeItem('gonceng_v12_session');
+    localStorage.removeItem('gonceng_v12_login_time');
+  } catch(e){}
+  // Reset state SEBELUM goTo agar updateNav tidak tampilkan nav
+  state.user           = null;
+  state.sessionToken   = null;
+  state.isDriverMode   = false;
+  state.screenHistory  = [];
+  state.driversCache   = [];
+  state.historyCache   = [];
+  // Sembunyikan nav secara eksplisit
+  const bnav = document.getElementById('bottom-nav');
+  if (bnav) bnav.style.display = 'none';
+  goTo('screen-auth');
+  showToast('👋 Berhasil keluar');
+}
+
+/* ================================================================
+   AUTO-LOGIN via Session Token
+================================================================ */
+// tryAutoLogin — dipanggil dari initApp background
+// Jangan panggil langsung dari tempat lain
+async function tryAutoLogin() {
+  // Fungsi ini sudah digantikan oleh logika di initApp()
+  // Tetap ada untuk kompatibilitas kode lain yang mungkin memanggilnya
+  return false;
+}
+
+/* ================================================================
+   TARIF CONFIG
+================================================================ */
+async function loadTarifConfig() {
+  const res = await apiCall('getTarifConfig');
+  if (!res || !res.success || !res.tarif) {
+    console.warn('[Tarif] Gagal load dari GAS, pakai default lokal');
+    return;
+  }
+  const t = res.tarif;
+  // Gunakan nilai dari DB, fallback ke default hanya jika kosong
+  if (t.tarif_per_km)        TARIF.per_km           = parseFloat(t.tarif_per_km);
+  if (t.tarif_ekspedisi)     TARIF.ekspedisi         = parseFloat(t.tarif_ekspedisi);
+  if (t.tarif_minimum)       TARIF.minimum           = parseFloat(t.tarif_minimum);
+  if (t.cash_bulat_per)      TARIF.cash_bulat        = parseFloat(t.cash_bulat_per);
+  if (t.admin_fee_pct)       TARIF.admin_fee_pct     = parseFloat(t.admin_fee_pct);
+  if (t.deviasi_default_km)  TARIF.deviasi_default_km= parseFloat(t.deviasi_default_km);
+  if (t.max_radius_match)    TARIF.max_radius_match  = parseFloat(t.max_radius_match);
+  if (t.alarm_admin_hari)    TARIF.alarm_admin_hari  = parseFloat(t.alarm_admin_hari);
+  const feeEl = document.getElementById('fee-rate');
+  if (feeEl) feeEl.textContent = TARIF.admin_fee_pct + '%';
+}
+
+/* ================================================================
+   ALARM PEMBAYARAN ADMIN FEE (Mingguan / Bulanan)
+================================================================ */
+function initAlarm() {
+  let savedMode = null;
+  try { savedMode = localStorage.getItem('gonceng_v12_alarm_mode'); } catch(e){}
+  if (savedMode) state.alarmMode = savedMode;
+  renderAlarm();
+}
+
+function setAlarmMode(mode) {
+  state.alarmMode = mode;
+  try { localStorage.setItem('gonceng_v12_alarm_mode', mode); } catch(e){}
+  document.getElementById('alarm-weekly').classList.toggle('selected', mode === 'weekly');
+  document.getElementById('alarm-monthly').classList.toggle('selected', mode === 'monthly');
+  renderAlarm();
+}
+
+function renderAlarm() {
+  const now = new Date();
+  let nextDate;
+  if (state.alarmMode === 'weekly') {
+    // Hari Jumat berikutnya
+    const day = now.getDay();
+    const daysUntilFriday = (5 - day + 7) % 7 || 7;
+    nextDate = new Date(now);
+    nextDate.setDate(now.getDate() + daysUntilFriday);
+  } else {
+    // Akhir bulan
+    nextDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  }
+
+  const options = { weekday:'long', year:'numeric', month:'long', day:'numeric' };
+  document.getElementById('alarm-next-date').textContent = nextDate.toLocaleDateString('id-ID', options);
+
+  // Cek apakah sudah jatuh tempo (kurang dari 1 hari)
+  const diff = nextDate - now;
+  const isDue = diff < 86400000; // < 1 hari
+  document.getElementById('alarm-due-warning').classList.toggle('hidden', !isDue);
+  document.getElementById('alarm-card').classList.toggle('active', isDue);
+}
+
+/* ================================================================
+   MODE SWITCHING
+================================================================ */
+function switchMode() {
+  if (!state.user) { showToast('❌ Silakan login dulu', 'error'); return; }
+  state.isDriverMode = !state.isDriverMode;
+  if (state.isDriverMode) { applyDriverMode(); goTo('screen-driver-home'); }
+  else { applyStudentMode(); goTo('screen-home'); }
+  showToast(state.isDriverMode ? '🛵 Mode Driver aktif!' : '🧑‍🎓 Mode Siswa aktif!');
+}
+
+function applyDriverMode() {
+  document.documentElement.classList.add('driver-mode');
+  document.getElementById('sidebar-mode-icon').textContent = '🛵';
+  document.getElementById('sidebar-mode-label').textContent = 'Mode Driver';
+}
+
+function applyStudentMode() {
+  document.documentElement.classList.remove('driver-mode');
+  document.getElementById('sidebar-mode-icon').textContent = '🧑‍🎓';
+  document.getElementById('sidebar-mode-label').textContent = 'Mode Siswa';
+}
+
+/* ================================================================
+   MAP & LOKASI
+================================================================ */
+let leafletMap = null, pickupMarker = null, routeLayer = null;
+const DEF_LAT = SEKOLAH_LAT + 0.02, DEF_LNG = SEKOLAH_LNG + 0.02;
+
+function initMap() {
+  setTimeout(() => {
+    if (leafletMap) { leafletMap.invalidateSize(); return; }
+    const sLat = parseFloat(state.user?.home_lat) || DEF_LAT;
+    const sLng = parseFloat(state.user?.home_lng) || DEF_LNG;
+    leafletMap = L.map('peta-booking', { zoomControl:true, attributionControl:false }).setView([sLat, sLng], 14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19 }).addTo(leafletMap);
+    const sIcon = L.divIcon({ html:'<div style="background:#FF6B2C;width:32px;height:32px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>', iconSize:[32,32], iconAnchor:[16,32] });
+    L.marker([SEKOLAH_LAT, SEKOLAH_LNG], { icon:sIcon }).addTo(leafletMap).bindPopup('🏫 ' + SEKOLAH_NAMA);
+    leafletMap.on('click', e => setPickup(e.latlng.lat, e.latlng.lng, 'Titik pilihan di peta'));
+    getLocation();
+    window.addEventListener('resize', () => leafletMap?.invalidateSize());
+  }, 200);
+}
+
+function getLocation() {
+  showLoading('Mendeteksi lokasi GPS...');
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      pos => { hideLoading(); setPickup(pos.coords.latitude, pos.coords.longitude, 'Lokasi GPS saat ini'); showToast('📍 Lokasi terdeteksi!','success'); },
+      ()  => { hideLoading(); setPickup(parseFloat(state.user?.home_lat)||DEF_LAT, parseFloat(state.user?.home_lng)||DEF_LNG, 'Lokasi rumah (dari profil)'); showToast('📍 Menggunakan lokasi rumah dari profil'); },
+      { timeout:8000 }
+    );
+  } else { hideLoading(); }
+}
+
+function setPickup(lat, lng, addr) {
+  state.pickup = { lat, lng, addr };
+  document.getElementById('pickup-addr').textContent = addr;
+  document.getElementById('pickup-coords').textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  if (!leafletMap) return;
+  leafletMap.setView([lat,lng], 15);
+  if (pickupMarker) leafletMap.removeLayer(pickupMarker);
+  const pIcon = L.divIcon({ html:'<div style="background:#06D6A0;width:28px;height:28px;border-radius:50%;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-size:14px;">📍</div>', iconSize:[28,28], iconAnchor:[14,14] });
+  pickupMarker = L.marker([lat,lng], { icon:pIcon }).addTo(leafletMap).bindPopup('📍 Titik Jemput');
+  calculateRoute(lat, lng);
+  updateSteps(2);
+}
+
+function calculateRoute(pickLat, pickLng) {
+  const dLat = state.dest.lat, dLng = state.dest.lng;
+  if (!dLat || !dLng) return;
+  const dist = haversineDistance(pickLat, pickLng, dLat, dLng);
+  const osrm = `https://router.project-osrm.org/route/v1/driving/${pickLng},${pickLat};${dLng},${dLat}?overview=full&geometries=geojson`;
+  fetch(osrm).then(r=>r.json()).then(data => {
+    const km = data.routes?.[0] ? data.routes[0].distance/1000 : dist;
+    updateFare(km);
+    if (data.routes?.[0]) {
+      if (routeLayer) leafletMap.removeLayer(routeLayer);
+      routeLayer = L.geoJSON(data.routes[0].geometry, { style:{ color:'#FF6B2C', weight:4, opacity:0.8 } }).addTo(leafletMap);
+      leafletMap.fitBounds(routeLayer.getBounds(), { padding:[40,40] });
+    }
+  }).catch(() => updateFare(dist));
+}
+
+function haversineDistance(lat1,lng1,lat2,lng2) {
+  const R=6371, dLat=(lat2-lat1)*Math.PI/180, dLng=(lng2-lng1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+function updateFare(distKm) {
+  const isEksp  = state.dest.isEkspedisi || false;
+  const rateKm  = isEksp ? TARIF.ekspedisi : TARIF.per_km; // 1000/km ekspedisi, 500/km reguler
+  const raw     = Math.max(distKm * rateKm, TARIF.minimum);
+  const metode  = state.fareCalc.metode || 'cash';
+  const subtotal = metode === 'cash' ? Math.ceil(raw / TARIF.cash_bulat) * TARIF.cash_bulat : Math.round(raw);
+  const adminFee = Math.round(subtotal * TARIF.admin_fee_pct / 100);
+  const total    = subtotal; // total bayar ke driver = subtotal (admin fee dipotong dari driver side)
+
+  state.fareCalc = { dist: distKm.toFixed(1), raw, total, subtotal, adminFee, metode, isEkspedisi: isEksp };
+
+  const el = id => document.getElementById(id);
+  if (el('fare-dist'))       el('fare-dist').textContent       = distKm.toFixed(1) + ' km';
+  if (el('fare-mode-label')) el('fare-mode-label').textContent = isEksp
+    ? 'Ekspedisi (Rp 1.000/km)'
+    : 'Reguler (Rp 500/km)';
+  if (el('fare-per-km'))     el('fare-per-km').textContent     = 'Rp ' + subtotal.toLocaleString('id-ID');
+  if (el('fare-admin-fee'))  el('fare-admin-fee').textContent  = 'Rp ' + adminFee.toLocaleString('id-ID');
+  if (el('fare-total'))      el('fare-total').textContent      = 'Rp ' + total.toLocaleString('id-ID');
+  if (el('fare-card'))       el('fare-card').style.display     = 'block';
+  if (el('fare-ekspedisi-note')) {
+    el('fare-ekspedisi-note').classList.toggle('hidden', !isEksp);
+  }
+  if (el('custom-sync-status') && isEksp) {
+    el('custom-sync-status').textContent = '✅ Biaya otomatis dihitung!';
+  }
+  updateSteps(4);
+}
+
+function selectDest(type, el) {
+  document.querySelectorAll('.dest-opt').forEach(d=>d.classList.remove('selected'));
+  el.classList.add('selected');
+  state.dest.type = type;
+
+  const customPanel   = document.getElementById('custom-panel');
+  const pickupManual  = document.getElementById('pickup-manual-wrap');
+  const btnSyncMap    = document.getElementById('btn-sync-map');
+  const badgeBadge    = document.getElementById('pickup-mode-badge');
+
+  if (type === 'custom') {
+    // Tampilkan panel custom/ekspedisi
+    customPanel?.classList.remove('hidden');
+    pickupManual?.classList.remove('hidden');
+    if (btnSyncMap) btnSyncMap.style.display = 'flex';
+    if (badgeBadge) badgeBadge.textContent = 'Ekspedisi';
+    state.dest.isEkspedisi = true;
+    state.dest.label = 'Lokasi Custom';
+    state.dest.lat = null; state.dest.lng = null;
+    document.getElementById('fare-ekspedisi-note')?.classList.remove('hidden');
+  } else {
+    customPanel?.classList.add('hidden');
+    pickupManual?.classList.add('hidden');
+    if (btnSyncMap) btnSyncMap.style.display = 'none';
+    if (badgeBadge) badgeBadge.textContent = 'GPS';
+    state.dest.isEkspedisi = false;
+    document.getElementById('fare-ekspedisi-note')?.classList.add('hidden');
+    if (type === 'school') {
+      state.dest.lat = SEKOLAH_LAT; state.dest.lng = SEKOLAH_LNG;
+      state.dest.label = SEKOLAH_NAMA;
+    } else {
+      state.dest.lat = parseFloat(state.user?.home_lat||DEF_LAT);
+      state.dest.lng = parseFloat(state.user?.home_lng||DEF_LNG);
+      state.dest.label = 'Rumah';
+    }
+  }
+  document.getElementById('dest-addr').textContent = state.dest.label;
+  if (state.pickup.lat && state.dest.lat) calculateRoute(state.pickup.lat, state.pickup.lng);
+}
+
+// Input manual pickup berubah
+function onPickupManualChange() {
+  const lat = parseFloat(document.getElementById('pickup-lat-manual')?.value);
+  const lng = parseFloat(document.getElementById('pickup-lng-manual')?.value);
+  if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0) {
+    // Auto-sync setelah jeda 1 detik
+    clearTimeout(window._pickupSyncTimer);
+    window._pickupSyncTimer = setTimeout(() => syncPickupManual(), 1000);
+  }
+}
+
+// Sync pickup manual ke peta
+function syncPickupManual() {
+  const lat = parseFloat(document.getElementById('pickup-lat-manual')?.value);
+  const lng = parseFloat(document.getElementById('pickup-lng-manual')?.value);
+  if (isNaN(lat) || isNaN(lng)) { showToast('❌ Koordinat jemput tidak valid','error'); return; }
+  setPickup(lat, lng, `📌 Lokasi Manual (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+  showToast('✅ Lokasi jemput disinkronkan ke peta','success');
+}
+
+// Input manual tujuan custom berubah
+function onCustomDestChange() {
+  const lat = parseFloat(document.getElementById('custom-dest-lat')?.value);
+  const lng = parseFloat(document.getElementById('custom-dest-lng')?.value);
+  const label = document.getElementById('custom-dest-label')?.value.trim();
+  if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0) {
+    state.dest.lat = lat; state.dest.lng = lng;
+    state.dest.label = label || `Lokasi Custom (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+    document.getElementById('dest-addr').textContent = state.dest.label;
+    // Auto-sync setelah jeda 1.2 detik
+    clearTimeout(window._destSyncTimer);
+    window._destSyncTimer = setTimeout(() => syncCustomToMap(), 1200);
+    document.getElementById('custom-sync-status').textContent = '⏳ Auto-sync dalam 1 detik...';
+  }
+}
+
+// Cari lokasi via Nominatim (OpenStreetMap)
+async function searchCustomLocation() {
+  const q = document.getElementById('custom-search-text')?.value.trim();
+  if (!q) { showToast('❌ Ketik nama lokasi dulu','error'); return; }
+  const resultsEl = document.getElementById('custom-search-results');
+  resultsEl.innerHTML = '<div style="padding:10px;font-size:12px;color:var(--text-muted);">🔍 Mencari...</div>';
+  resultsEl.classList.remove('hidden');
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q+' Ngawi Jawa Timur')}&format=json&limit=5&countrycodes=id`;
+    const res = await fetch(url, { headers: { 'Accept-Language': 'id' } });
+    const data = await res.json();
+    if (!data.length) { resultsEl.innerHTML = '<div style="padding:10px;font-size:12px;color:var(--text-muted);">Tidak ditemukan. Coba nama lain atau input manual.</div>'; return; }
+    resultsEl.innerHTML = data.map(d => `
+      <div onclick="selectSearchResult(${d.lat},${d.lon},\`${d.display_name.split(',').slice(0,2).join(',')}\`)"
+           style="padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer;font-size:12px;font-weight:600;color:var(--text);transition:background 0.2s;"
+           onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
+        📍 ${d.display_name.split(',').slice(0,3).join(', ')}
+        <div style="font-size:10px;color:var(--text-muted);margin-top:2px;font-family:var(--font-mono);">${parseFloat(d.lat).toFixed(5)}, ${parseFloat(d.lon).toFixed(5)}</div>
+      </div>`).join('');
+  } catch(e) {
+    resultsEl.innerHTML = '<div style="padding:10px;font-size:12px;color:var(--danger);">⚠️ Gagal mencari. Gunakan input manual.</div>';
+  }
+}
+
+function selectSearchResult(lat, lng, label) {
+  document.getElementById('custom-dest-lat').value = parseFloat(lat).toFixed(7);
+  document.getElementById('custom-dest-lng').value = parseFloat(lng).toFixed(7);
+  document.getElementById('custom-dest-label').value = label;
+  document.getElementById('custom-search-results').classList.add('hidden');
+  state.dest.lat = parseFloat(lat); state.dest.lng = parseFloat(lng); state.dest.label = label;
+  document.getElementById('dest-addr').textContent = label;
+  syncCustomToMap();
+}
+
+// Sinkronkan titik custom ke peta dan hitung biaya
+function syncCustomToMap() {
+  const destLat = state.dest.lat || parseFloat(document.getElementById('custom-dest-lat')?.value);
+  const destLng = state.dest.lng || parseFloat(document.getElementById('custom-dest-lng')?.value);
+  const label   = document.getElementById('custom-dest-label')?.value.trim() || 'Lokasi Custom';
+
+  if (isNaN(destLat) || isNaN(destLng)) {
+    showToast('❌ Isi koordinat tujuan terlebih dulu','error');
+    document.getElementById('custom-sync-status').textContent = '❌ Koordinat tujuan belum diisi.';
+    return;
+  }
+  state.dest.lat = destLat; state.dest.lng = destLng;
+  state.dest.label = label; state.dest.isEkspedisi = true;
+  document.getElementById('dest-addr').textContent = label;
+  document.getElementById('custom-sync-status').textContent = '✅ Tersinkron ke peta!';
+
+  // Update marker tujuan di peta
+  if (leafletMap) {
+    if (window.destMarker) leafletMap.removeLayer(window.destMarker);
+    const dIcon = L.divIcon({ html: '<div style="background:var(--danger,#EF476F);width:28px;height:28px;border-radius:50%;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-size:14px;">📌</div>', iconSize:[28,28], iconAnchor:[14,14] });
+    window.destMarker = L.marker([destLat, destLng], { icon: dIcon }).addTo(leafletMap).bindPopup('📌 ' + label);
+  }
+
+  if (state.pickup.lat) {
+    calculateRoute(state.pickup.lat, state.pickup.lng);
+    showToast('🗺️ Peta disinkronkan! Menghitung biaya...','success');
+  } else {
+    showToast('⚠️ Deteksi lokasi jemput dulu','warning');
+  }
+}
+
+function updateSteps(activeStep) {
+  for (let i=1;i<=4;i++) {
+    const el = document.getElementById(`step-${i}`);
+    if (!el) continue;
+    el.className = 'step-item';
+    if (i<activeStep) el.classList.add('done');
+    else if (i===activeStep) el.classList.add('active');
+    const line = document.getElementById(`step-line-${i}`);
+    if (line) line.classList.toggle('done', i<activeStep);
+  }
+}
+
+/* ================================================================
+   ORDER SUMMARY
+================================================================ */
+function goToOrderSummary() {
+  if (!state.pickup.lat) { showToast('❌ Deteksi lokasi dulu!','error'); return; }
+  goTo('screen-order-summary');
+}
+
+function fillOrderSummary() {
+  const u = state.user || {};
+  document.getElementById('sum-name').textContent = u.nama_lengkap || '—';
+  document.getElementById('sum-class').textContent = u.nis_nisn ? 'NIS: '+u.nis_nisn : (u.email || '—');
+  document.getElementById('sum-pickup').textContent = state.pickup.addr;
+  document.getElementById('sum-dest').textContent = state.dest.label;
+  document.getElementById('sum-dist').textContent = state.fareCalc.dist + ' km';
+  document.getElementById('sum-mode').textContent = state.fareCalc.isEkspedisi ? '🚚 Ekspedisi (Rp 1.000/km)' : '🛵 Reguler (Rp 500/km)';
+  document.getElementById('sum-total').textContent = 'Rp ' + (state.fareCalc.total||TARIF.minimum).toLocaleString('id-ID');
+  generateTransactionText();
+}
+
+function generateTransactionText() {
+  const u = state.user || {};
+  const lat = state.pickup.lat||DEF_LAT, lng = state.pickup.lng||DEF_LNG;
+  const maps = `https://maps.google.com/?q=${lat},${lng}`;
+  const total = state.fareCalc.total || TARIF.minimum;
+  const modeLabel = state.fareCalc.isEkspedisi ? 'EKSPEDISI' : 'REGULER';
+  state.transactionText = '[GONCENG v12] ' +
+    'Nama: ' + (u.nama_lengkap||'-') + ' | ' +
+    'NIS: ' + (u.nis_nisn||'-') + ' | ' +
+    'Sekolah: ' + (u.nama_sekolah||SEKOLAH_NAMA) + ' | ' +
+    'Mode: ' + modeLabel + ' | ' +
+    'Jemput: ' + state.pickup.addr + ' | ' +
+    'Tujuan: ' + state.dest.label + ' | ' +
+    'Maps: ' + maps + ' | ' +
+    'Jarak: ' + state.fareCalc.dist + ' km | ' +
+    'Biaya: Rp ' + total.toLocaleString('id-ID');
+}
+
+function copyTransaction() {
+  if (!state.transactionText) generateTransactionText();
+  const cb = () => { const btn=document.getElementById('copy-btn'),txt=document.getElementById('copy-btn-text'); btn.classList.add('copied'); txt.textContent='Tersalin! ✓'; showToast('✅ Teks transaksi tersalin!','success'); setTimeout(()=>{btn.classList.remove('copied');txt.textContent='Copy Teks Transaksi';},3000); };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(state.transactionText).then(cb);
+  else { const t=document.createElement('textarea'); t.value=state.transactionText; document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t); cb(); }
+}
+
+function openMaps() {
+  window.open(`https://maps.google.com/?q=${state.pickup.lat||DEF_LAT},${state.pickup.lng||DEF_LNG}`,'_blank');
+}
+
+/* ================================================================
+   DRIVER LIST
+================================================================ */
+async function loadAndRenderDriverList() {
+  const grid = document.getElementById('drivers-grid');
+  const chips = document.getElementById('driver-filter-chips');
+  const u = state.user || {};
+  chips.innerHTML = `<div class="filter-chip active">🏫 ${u.nama_sekolah||SEKOLAH_NAMA}</div><div class="filter-chip active">⚧ ${u.gender==='P'?'Perempuan':'Laki-laki'}</div><div class="filter-chip active">📍 Dalam jangkauan</div>`;
+  grid.innerHTML = `<div style="text-align:center;padding:32px;color:var(--text-muted)"><div style="font-size:32px;margin-bottom:8px">⏳</div>Memuat driver dari GAS...</div>`;
+
+  const res = await apiCall('getDrivers', {
+    sekolah_id: u.sekolah_id,
+    gender: u.gender,
+    pickup_lat: state.pickup.lat || u.home_lat,
+    pickup_lng: state.pickup.lng || u.home_lng,
+  });
+
+  if (!res.success) {
+    grid.innerHTML = '<div class="no-driver-msg" style="grid-column:1/-1"><div class="nd-emoji">⚠️</div><h3>Gagal Memuat</h3><p>' + (res.error||'Cek koneksi internet dan coba lagi.') + '</p></div>';
+    return;
+  }
+  let drivers = res.drivers || [];
+
+  state.driversCache = drivers;
+  chips.innerHTML += `<div class="filter-chip">${drivers.length} driver ditemukan</div>`;
+
+  if (!drivers.length) {
+    grid.innerHTML = `<div class="no-driver-msg" style="grid-column:1/-1"><div class="nd-emoji">😔</div><h3>Tidak Ada Driver</h3><p>Belum ada driver dari sekolah dan gender yang sama di sekitar lokasimu.</p></div>`;
+    return;
+  }
+
+  grid.innerHTML = drivers.map((d,i) => `
+    <div class="driver-card" style="animation-delay:${i*0.08}s" onclick="selectDriver('${d.user_id}')">
+      <div class="driver-avatar">${d.gender==='P'?'👧':'👦'}</div>
+      <div class="driver-info">
+        <div class="driver-name">${d.nama_lengkap}</div>
+        <div class="driver-class">NIS: ${d.nis_nisn||'—'} · ${d.total_trip||0} trip</div>
+        <div class="driver-meta">
+          <span class="driver-badge vehicle">🛵 ${d.kendaraan||'Motor'}</span>
+          <span class="driver-badge rating">⭐ ${parseFloat(d.rating_avg||0).toFixed(1)}</span>
+        </div>
+      </div>
+      <div class="wa-btn" onclick="event.stopPropagation();openWA('${d.user_id}')">💬 WA</div>
+    </div>`).join('');
+}
+
+function selectDriver(uid) {
+  state.selectedDriver = state.driversCache.find(d=>d.user_id===uid);
+  showToast(`👆 ${state.selectedDriver?.nama_lengkap} dipilih`);
+}
+
+async function openWA(uid) {
+  const driver = state.driversCache.find(d=>d.user_id===uid);
+  if (!driver) return;
+  state.selectedDriver = driver;
+  if (!state.transactionText) generateTransactionText();
+
+  const res = await apiCall('createBooking', {
+    penumpang_id: state.user?.user_id,
+    driver_id: driver.user_id,
+    sekolah_id: state.user?.sekolah_id,
+    pickup_lat: state.pickup.lat,
+    pickup_lng: state.pickup.lng,
+    pickup_alamat: state.pickup.addr,
+    tujuan_nama: state.dest.label,
+    tujuan_lat: state.dest.lat,
+    tujuan_lng: state.dest.lng,
+    tujuan_tipe: state.dest.type,
+    gender_pref: state.user?.gender,
+    jarak_km: state.fareCalc.dist,
+    biaya_rp: state.fareCalc.total,
+    metode_bayar: state.fareCalc.metode || 'cash',
+    status: 'searching',
+  });
+
+  if (res.booking_id) state.activeBookingId = res.booking_id;
+  const msg = encodeURIComponent(state.transactionText);
+  window.open(`https://wa.me/${normalizeWA(driver.no_wa)}?text=${msg}`, '_blank');
+  goTo('screen-chat-redirect');
+}
+
+/* ================================================================
+   HISTORY
+================================================================ */
+async function loadAndRenderHistory() {
+  const list = document.getElementById('history-list');
+  list.innerHTML = `<div style="text-align:center;padding:32px;color:var(--text-muted)"><div style="font-size:32px;margin-bottom:8px">⏳</div>Memuat riwayat...</div>`;
+
+  const res = await apiCall('getHistory', { user_id: state.user?.user_id, role: 'penumpang' });
+  if (!res.success) {
+    list.innerHTML = '<div class="no-driver-msg"><div class="nd-emoji">⚠️</div><h3>Gagal Memuat</h3><p>' + (res.error||'Cek koneksi dan coba lagi.') + '</p></div>';
+    return;
+  }
+  let history = res.history || [];
+
+  state.historyCache = history;
+  if (!history.length) { list.innerHTML = `<div class="no-driver-msg"><div class="nd-emoji">📋</div><h3>Belum Ada Riwayat</h3><p>Riwayat trip kamu akan muncul di sini.</p></div>`; return; }
+
+  const sIcon = { completed:'✅', pending:'⏳', searching:'🔍', cancelled:'❌' };
+  list.innerHTML = history.map((h,i) => `
+    <div class="history-item" style="animation-delay:${i*0.07}s">
+      <div class="history-item-top">
+        <div class="hi-left">
+          <div class="hi-date">📅 ${formatTanggal(h.created_at)}</div>
+          <div class="hi-driver">🛵 ${h.driver_nama||'—'}</div>
+          <div class="hi-status ${h.status}">${sIcon[h.status]||'•'} ${h.status}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="hi-cost">Rp ${parseInt(h.biaya_rp||0).toLocaleString('id-ID')}</div>
+          <div style="font-size:10px;color:var(--text-muted);margin-top:2px">${h.metode_bayar||''} · ${h.jarak_km||0} km</div>
+          ${h.rating?`<div style="font-size:11px;color:#B8860B;margin-top:2px">${'⭐'.repeat(parseInt(h.rating))}</div>`:''}
+        </div>
+      </div>
+      <div class="history-route"><div class="hr-dot"></div><span>${h.pickup_alamat||'—'} → ${h.tujuan_nama||'—'}</span></div>
+    </div>`).join('');
+}
+
+/* ================================================================
+   PROFILE
+================================================================ */
+function fillProfile() {
+  const u = state.user || {};
+  document.getElementById('prof-avatar').textContent = u.gender==='P'?'👧':'👦';
+  document.getElementById('prof-name').textContent = u.nama_lengkap||'—';
+  document.getElementById('prof-class').textContent = `NIS: ${u.nis_nisn||'—'} · ${u.nama_sekolah||SEKOLAH_NAMA}`;
+  document.getElementById('prof-email').textContent = u.email||'—';
+  document.getElementById('prof-wa').textContent = u.no_wa ? '+62 '+String(u.no_wa).replace(/^62/,'') : '—';
+  document.getElementById('prof-school').textContent = u.nama_sekolah||SEKOLAH_NAMA;
+  document.getElementById('prof-coords').textContent = u.home_lat ? `${parseFloat(u.home_lat).toFixed(5)}, ${parseFloat(u.home_lng).toFixed(5)}` : 'Belum diatur';
+  document.getElementById('prof-trips').textContent = u.total_trip||0;
+  document.getElementById('prof-rating').textContent = parseFloat(u.rating_avg||0).toFixed(1);
+  document.getElementById('prof-status').textContent = u.status_verifikasi==='verified'?'✓':'⏳';
+}
+
+function fillHomeProfile() {
+  const u = state.user || {};
+  const hn = document.getElementById('home-username'); if(hn) hn.textContent = u.nama_lengkap||'';
+  const hs = document.getElementById('home-school'); if(hs) hs.textContent = u.nama_sekolah||SEKOLAH_NAMA;
+  const dn = document.getElementById('driver-name'); if(dn) dn.textContent = u.nama_lengkap||'';
+  const ds = document.getElementById('driver-school'); if(ds) ds.textContent = u.nama_sekolah||SEKOLAH_NAMA;
+  updateSidebarUser();
+
+  // Load last trip for home screen
+  if (state.historyCache.length) {
+    const last = state.historyCache[0];
+    document.getElementById('home-last-trip').innerHTML = `<div class="trip-card"><div class="trip-icon to-school">🛵</div><div class="trip-info"><div class="trip-route">${last.driver_nama||'Driver'}</div><div class="trip-meta">📅 ${formatTanggal(last.created_at)} · ${last.pickup_alamat||'—'}</div></div><div class="trip-cost">Rp ${parseInt(last.biaya_rp||0).toLocaleString('id-ID')}</div></div>`;
+  }
+}
+
+function updateSidebarUser() {
+  const u = state.user; if (!u) return;
+  const sn = document.getElementById('sb-name'); if(sn) sn.textContent = u.nama_lengkap;
+  const sc = document.getElementById('sb-class'); if(sc) sc.textContent = (u.email||u.no_wa||'')+(u.nama_sekolah?' · '+u.nama_sekolah:'');
+  const sa = document.getElementById('sb-avatar'); if(sa) sa.textContent = u.gender==='P'?'👧':'👦';
+}
+
+/* ================================================================
+   DRIVER DASHBOARD
+================================================================ */
+let driverOnlineState = false;
+
+async function toggleDriverStatus() {
+  driverOnlineState = !driverOnlineState;
+  const toggle=document.getElementById('driver-toggle'),
+        label=document.getElementById('toggle-label'),
+        sub=document.getElementById('toggle-sub'),
+        dot=document.getElementById('status-dot');
+  toggle.classList.toggle('on', driverOnlineState);
+  dot.classList.toggle('online', driverOnlineState);
+  label.textContent = driverOnlineState ? 'Online — Siap Terima Penumpang' : 'Offline';
+  sub.textContent   = driverOnlineState ? 'Kamu akan muncul di daftar driver siswa' : 'Tap untuk mulai menerima penumpang';
+  await apiCall('setDriverStatus', { user_id: state.user?.user_id, online: driverOnlineState });
+  showToast(driverOnlineState ? '🟢 Driver online!' : '⚫ Driver offline', driverOnlineState?'success':'');
+}
+
+async function loadAndRenderDriverDashboard() {
+  const res = await apiCall('getHistory', { user_id: state.user?.user_id, role: 'driver' });
+  let trips = res.success ? (res.history || []) : [];
+  state.driverTripsCache = trips;
+
+  const completed = trips.filter(t=>t.status==='completed');
+  const totalIncome = completed.reduce((s,t)=>s+parseInt(t.biaya_rp||0),0);
+  const totalFee    = Math.round(totalIncome * TARIF.admin_fee_pct / 100);
+  state.adminFeeCache = { total_fee:totalFee, total_income:totalIncome, trip_count:completed.length, paid:0, unpaid:totalFee };
+
+  const feeRes = await apiCall('getAdminFeeDriver', { driver_id: state.user?.user_id });
+  if (feeRes.success) {
+    state.adminFeeCache.paid   = feeRes.sudah_setor || 0;
+    state.adminFeeCache.unpaid = feeRes.belum_setor || 0;
+  }
+
+  document.getElementById('fee-trips').textContent  = completed.length + ' trip';
+  document.getElementById('fee-income').textContent = 'Rp ' + totalIncome.toLocaleString('id-ID');
+  document.getElementById('fee-total-admin').textContent = 'Rp ' + totalFee.toLocaleString('id-ID');
+  document.getElementById('fee-paid').textContent   = 'Rp ' + state.adminFeeCache.paid.toLocaleString('id-ID');
+  document.getElementById('fee-unpaid').textContent = 'Rp ' + state.adminFeeCache.unpaid.toLocaleString('id-ID');
+
+  renderDriverTrips();
+  renderAlarm();
+}
+
+function renderDriverTrips() {
+  const list = document.getElementById('driver-trip-list');
+  const trips = state.driverTripsCache;
+  if (!trips.length) { list.innerHTML='<div style="text-align:center;padding:20px;color:var(--text-muted)">Belum ada trip</div>'; return; }
+  list.innerHTML = trips.map(t => `
+    <div class="driver-trip-card">
+      <div class="dtc-icon">👤</div>
+      <div class="dtc-info">
+        <div class="dtc-passenger">${t.penumpang_nama||'Penumpang'}</div>
+        <div class="dtc-route">${t.pickup_alamat||'—'} → ${t.tujuan_nama||'—'}</div>
+      </div>
+      <div class="dtc-right">
+        <div class="dtc-amount">Rp ${parseInt(t.biaya_rp||0).toLocaleString('id-ID')}</div>
+        <div class="dtc-fee">Fee: Rp ${Math.round(parseInt(t.biaya_rp||0)*TARIF.admin_fee_pct/100).toLocaleString('id-ID')}</div>
+      </div>
+    </div>`).join('');
+}
+
+/* ================================================================
+   KONFIRMASI TRIP
+================================================================ */
+async function confirmTripDone() {
+  showLoading('Mengonfirmasi trip...');
+  const res = await apiCall('confirmBooking', {
+    booking_id: state.activeBookingId,
+    penumpang_id: state.user?.user_id,
+    driver_id: state.selectedDriver?.user_id,
+    rating: 5,
+  });
+  hideLoading();
+  showToast('✅ Trip dikonfirmasi! Terima kasih.','success');
+  state.screenHistory = [];
+  state.activeBookingId = null;
+  goTo('screen-home');
+}
+
+// Batalkan transaksi (v11)
+async function cancelTransaction() {
+  const note = document.getElementById('cancel-note')?.value.trim() || 'Dibatalkan penumpang';
+  showLoading('Membatalkan transaksi...');
+  if (state.activeBookingId) {
+    await apiCall('confirmBooking', {
+      booking_id: state.activeBookingId,
+      status: 'cancelled',
+      cancel_note: note,
+    });
+  }
+  hideLoading();
+  state.activeBookingId = null;
+  state.selectedDriver  = null;
+  showToast('❌ Transaksi dibatalkan','warning');
+  state.screenHistory = [];
+  goTo('screen-home');
+}
+
+// Ganti driver lain (v11) — kembali ke daftar driver
+function changeDriver() {
+  const note = document.getElementById('cancel-note')?.value.trim();
+  if (note) showToast('📝 Catatan disimpan: ' + note);
+  showToast('🔄 Pilih driver lain...','');
+  state.selectedDriver = null;
+  goTo('screen-driver-list');
+}
+
+/* ================================================================
+   UI HELPERS
+================================================================ */
+function showToast(msg, type='') {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className=`toast${type?' '+type:''}`;
+  void t.offsetWidth; t.classList.add('show');
+  clearTimeout(window._toastTimer);
+  window._toastTimer=setTimeout(()=>t.classList.remove('show'),3500);
+}
+
+function showLoading(msg='Memuat...') {
+  document.getElementById('loading-text').textContent=msg;
+  document.getElementById('loading-overlay').classList.add('show');
+}
+
+function hideLoading() { document.getElementById('loading-overlay').classList.remove('show'); }
+
+function normalizeWA(wa) {
+  let w=String(wa||'').replace(/\D/g,'');
+  if(w.startsWith('0')) w='62'+w.slice(1);
+  if(!w.startsWith('62')) w='62'+w;
+  return w;
+}
+
+function formatTanggal(str) {
+  if (!str) return '—';
+  try {
+    const d=new Date(str);
+    return `${d.getDate()} ${['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Ags','Sep','Okt','Nov','Des'][d.getMonth()]} ${d.getFullYear()}`;
+  } catch(e) { return String(str); }
+}
+
+/* ================================================================
+   INIT
+================================================================ */
+
+/* ================================================================
+   ADS CONFIG — Custom Iklan/Promosi (editable dari DB atau manual)
+   Tipe konten: 'text' | 'image' | 'adsense' | 'admob' | 'html'
+   Sumber data: GAS → sheet ads_config, atau localStorage (manual)
+================================================================ */
+const ADS_DEFAULT = {
+  ads_home: {
+    type: 'text',
+    title: '🎓 Gonceng v12 — Ride Sharing Pelajar',
+    subtitle: 'Aman · Terpercaya · Sesama Siswa SMAN 1 Widodaren',
+    cta: 'Pelajari Lebih Lanjut →',
+    link: '',
+    bg: 'linear-gradient(135deg,#1E3A5F,#2A5080)',
+    color: '#ffffff',
+  },
+  ads_driver: {
+    type: 'text',
+    title: '🛵 Jadi Driver, Tambah Penghasilan!',
+    subtitle: 'Antar teman sekolah, dapat uang tambahan tiap hari',
+    cta: 'Aktifkan Mode Driver →',
+    link: '',
+    bg: 'linear-gradient(135deg,#FF6B2C,#E55A1F)',
+    color: '#ffffff',
+  },
+  promo_home: {
+    type: 'text',
+    title: '📣 Info & Promosi Sekolah',
+    subtitle: 'Ruang iklan / pengumuman SMAN 1 Widodaren',
+    cta: '',
+    link: '',
+    bg: 'linear-gradient(135deg,#06D6A0,#04A87E)',
+    color: '#ffffff',
+  },
+};
+
+// State ads yang sedang aktif (di-load dari GAS atau localStorage)
+let ADS_CONFIG = JSON.parse(JSON.stringify(ADS_DEFAULT));
+
+/**
+ * Load konfigurasi iklan dari GAS (sheet ads_config)
+ * Fallback: localStorage → default
+ */
+async function loadAdsConfig() {
+  // Load cache lokal dulu agar banner langsung tampil
+  try {
+    const saved = localStorage.getItem('gonceng_v12_ads');
+    if (saved) {
+      ADS_CONFIG = Object.assign({}, ADS_DEFAULT, JSON.parse(saved));
+      renderAllAds(); // Render dari cache dulu
+    }
+  } catch(e) {}
+
+  // Load dari GAS (background, non-blocking terhadap UI)
+  // Hanya banner beranda — BUKAN slot interstitial 20% (itu manual di HTML)
+  try {
+    const res = await apiCall('getAdsConfig', {});
+    if (res && res.success && res.ads) {
+      const remote = typeof res.ads === 'string' ? JSON.parse(res.ads) : res.ads;
+      const s = remote.settings || {};
+      if (s.ads_height_mobile)   document.documentElement.style.setProperty('--ads-height', s.ads_height_mobile);
+      if (s.promo_height_mobile)  document.documentElement.style.setProperty('--promo-space-height', s.promo_height_mobile);
+      ADS_CONFIG = Object.assign({}, ADS_DEFAULT, ADS_CONFIG, remote);
+      try { localStorage.setItem('gonceng_v12_ads', JSON.stringify(ADS_CONFIG)); } catch(e) {}
+      renderAllAds(); // Re-render dengan data terbaru dari GAS
+    }
+  } catch(e) {
+    console.warn('[Ads] Gagal load dari GAS:', e.message);
+    renderAllAds(); // Tetap render default jika GAS gagal
+  }
+}
+
+/**
+ * Render semua slot iklan berdasarkan konfigurasi
+ */
+function renderAllAds() {
+  renderAdSlot('ads-home-content',  ADS_CONFIG.ads_home,   'ads-home-placeholder');
+  renderAdSlot('ads-driver-content',ADS_CONFIG.ads_driver, 'ads-driver-placeholder');
+  renderAdSlot('promo-home-content',ADS_CONFIG.promo_home, 'promo-home-placeholder');
+}
+
+function renderAdSlot(containerId, cfg, placeholderId) {
+  const container = document.getElementById(containerId);
+  if (!container || !cfg) return;
+
+  const onclickAttr = cfg.link ? ` onclick="window.open('${cfg.link}','_blank')"` : '';
+
+  if (cfg.type === 'image' && cfg.image_url) {
+    container.innerHTML =
+      `<img class="ads-custom-img" src="${cfg.image_url}" alt="${cfg.title||'Iklan'}"${onclickAttr}>`;
+
+  } else if (cfg.type === 'html' && cfg.html_content) {
+    container.innerHTML = cfg.html_content;
+
+  } else if (cfg.type === 'adsense') {
+    container.innerHTML =
+      `<ins class="adsbygoogle" style="display:block;width:100%;height:100%;"` +
+      ` data-ad-client="${cfg.adsense_client||'ca-pub-XXXXXXXX'}"` +
+      ` data-ad-slot="${cfg.adsense_slot||'XXXXXXXXXX'}"` +
+      ` data-ad-format="auto" data-full-width-responsive="true"></ins>`;
+    try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch(e) {}
+
+  } else {
+    // Default: type 'text'
+    const bg    = cfg.bg    || 'linear-gradient(135deg,var(--primary),var(--primary-dark))';
+    const color = cfg.color || '#ffffff';
+    container.innerHTML =
+      `<div class="ads-custom-text" style="background:${bg};border-radius:8px;width:100%;height:100%;padding:10px 14px;"${onclickAttr}>` +
+      `<div class="act-title" style="color:${color}">${cfg.title||''}</div>` +
+      (cfg.subtitle ? `<div class="act-sub" style="color:${color};opacity:0.8">${cfg.subtitle}</div>` : '') +
+      (cfg.cta ? `<div class="act-cta" style="color:${color};opacity:0.9;margin-top:4px">${cfg.cta}</div>` : '') +
+      '</div>';
+  }
+}
+
+/**
+ * Edit iklan secara manual langsung dari HTML (tanpa DB)
+ * Buka panel edit overlay
+ */
+function openAdsEditor(slotKey) {
+  const cfg  = ADS_CONFIG[slotKey] || ADS_DEFAULT[slotKey] || {};
+  const names = { ads_home:'Banner Beranda (Penumpang)', ads_driver:'Banner Driver', promo_home:'Promo Space Beranda' };
+
+  const overlay = document.createElement('div');
+  overlay.id = 'ads-editor-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:99999;display:flex;align-items:flex-end;justify-content:center;animation:fadeIn 0.2s ease;';
+  overlay.innerHTML =
+    '<div style="background:var(--surface);border-radius:24px 24px 0 0;width:100%;max-width:520px;padding:24px;max-height:85vh;overflow-y:auto;">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">' +
+        '<div style="font-size:15px;font-weight:800;color:var(--text);">✏️ Edit Iklan: ' + (names[slotKey]||slotKey) + '</div>' +
+        `<button onclick="document.getElementById('ads-editor-overlay').remove()" style="background:var(--surface2);border:none;border-radius:50%;width:32px;height:32px;cursor:pointer;font-size:16px;">✕</button>` +
+      '</div>' +
+      '<div class="form-group"><label class="form-label">Tipe Konten</label>' +
+        '<select class="form-select" id="ae-type" onchange="toggleAdsEditorFields()">' +
+          '<option value="text"' + (cfg.type==='text'?' selected':'') + '>📝 Teks / Pengumuman</option>' +
+          '<option value="image"' + (cfg.type==='image'?' selected':'') + '>🖼️ Gambar (URL)</option>' +
+          '<option value="html"' + (cfg.type==='html'?' selected':'') + '>💻 HTML Custom</option>' +
+          '<option value="adsense"' + (cfg.type==='adsense'?' selected':'') + '>💰 Google AdSense</option>' +
+        '</select>' +
+      '</div>' +
+      // Teks fields
+      '<div id="ae-text-fields">' +
+        '<div class="form-group"><label class="form-label">Judul</label><input class="form-input" id="ae-title" value="' + (cfg.title||'') + '" placeholder="Judul iklan/pengumuman"></div>' +
+        '<div class="form-group"><label class="form-label">Subjudul</label><input class="form-input" id="ae-subtitle" value="' + (cfg.subtitle||'') + '" placeholder="Keterangan tambahan"></div>' +
+        '<div class="form-group"><label class="form-label">Teks Tombol (CTA)</label><input class="form-input" id="ae-cta" value="' + (cfg.cta||'') + '" placeholder="Contoh: Pelajari Lebih →"></div>' +
+        '<div class="form-group"><label class="form-label">Warna Background</label><input class="form-input" id="ae-bg" value="' + (cfg.bg||'linear-gradient(135deg,#FF6B2C,#E55A1F)') + '" placeholder="CSS color/gradient"></div>' +
+        '<div class="form-group"><label class="form-label">Warna Teks</label><input class="form-input" id="ae-color" value="' + (cfg.color||'#ffffff') + '" placeholder="#ffffff"></div>' +
+      '</div>' +
+      // Image fields
+      '<div id="ae-image-fields" style="display:none;">' +
+        '<div class="form-group"><label class="form-label">URL Gambar</label><input class="form-input" id="ae-image-url" value="' + (cfg.image_url||'') + '" placeholder="https://..."></div>' +
+      '</div>' +
+      // HTML fields
+      '<div id="ae-html-fields" style="display:none;">' +
+        '<div class="form-group"><label class="form-label">Kode HTML</label><textarea class="form-input" id="ae-html-content" rows="4" placeholder="<div>Kode HTML iklan...</div>" style="resize:vertical;">' + (cfg.html_content||'') + '</textarea></div>' +
+      '</div>' +
+      // AdSense fields
+      '<div id="ae-adsense-fields" style="display:none;">' +
+        '<div class="form-group"><label class="form-label">AdSense Client ID</label><input class="form-input" id="ae-adsense-client" value="' + (cfg.adsense_client||'') + '" placeholder="ca-pub-XXXXXXXXXXXXXXXX"></div>' +
+        '<div class="form-group"><label class="form-label">AdSense Slot ID</label><input class="form-input" id="ae-adsense-slot" value="' + (cfg.adsense_slot||'') + '" placeholder="XXXXXXXXXX"></div>' +
+      '</div>' +
+      // Link
+      '<div class="form-group"><label class="form-label">Link URL (opsional)</label><input class="form-input" id="ae-link" value="' + (cfg.link||'') + '" placeholder="https://..."></div>' +
+      // Buttons
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;">' +
+        `<button onclick="saveAdsEdit('${slotKey}')" class="btn-primary">💾 Simpan</button>` +
+        `<button onclick="saveAdsToGAS('${slotKey}')" style="padding:15px;border-radius:var(--radius-lg);background:var(--secondary);color:white;font-size:14px;font-weight:700;cursor:pointer;border:none;">☁️ Simpan ke DB</button>` +
+      '</div>' +
+      `<button onclick="resetAdsSlot('${slotKey}')" style="width:100%;margin-top:8px;padding:12px;border-radius:var(--radius-lg);background:var(--surface2);color:var(--danger);font-size:13px;font-weight:700;cursor:pointer;border:2px solid rgba(239,71,111,0.3);">🔄 Reset ke Default</button>` +
+    '</div>';
+
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', e => { if(e.target===overlay) overlay.remove(); });
+  toggleAdsEditorFields();
+}
+
+function toggleAdsEditorFields() {
+  const type = document.getElementById('ae-type')?.value || 'text';
+  const show = id => { const el=document.getElementById(id); if(el) el.style.display=''; };
+  const hide = id => { const el=document.getElementById(id); if(el) el.style.display='none'; };
+  ['ae-text-fields','ae-image-fields','ae-html-fields','ae-adsense-fields'].forEach(hide);
+  if (type==='text')    show('ae-text-fields');
+  if (type==='image')   show('ae-image-fields');
+  if (type==='html')    show('ae-html-fields');
+  if (type==='adsense') show('ae-adsense-fields');
+}
+
+function saveAdsEdit(slotKey) {
+  const type = document.getElementById('ae-type')?.value || 'text';
+  const newCfg = {
+    type,
+    title:          document.getElementById('ae-title')?.value || '',
+    subtitle:       document.getElementById('ae-subtitle')?.value || '',
+    cta:            document.getElementById('ae-cta')?.value || '',
+    bg:             document.getElementById('ae-bg')?.value || '',
+    color:          document.getElementById('ae-color')?.value || '#ffffff',
+    link:           document.getElementById('ae-link')?.value || '',
+    image_url:      document.getElementById('ae-image-url')?.value || '',
+    html_content:   document.getElementById('ae-html-content')?.value || '',
+    adsense_client: document.getElementById('ae-adsense-client')?.value || '',
+    adsense_slot:   document.getElementById('ae-adsense-slot')?.value || '',
+  };
+  ADS_CONFIG[slotKey] = newCfg;
+  try { localStorage.setItem('gonceng_v12_ads', JSON.stringify(ADS_CONFIG)); } catch(e) {}
+  renderAdSlot(
+    slotKey === 'ads_home' ? 'ads-home-content' :
+    slotKey === 'ads_driver' ? 'ads-driver-content' : 'promo-home-content',
+    newCfg
+  );
+  document.getElementById('ads-editor-overlay')?.remove();
+  showToast('✅ Iklan disimpan (lokal)','success');
+}
+
+async function saveAdsToGAS(slotKey) {
+  saveAdsEdit(slotKey); // simpan lokal dulu
+  showLoading('Menyimpan ke database...');
+  const res = await apiCall('saveAdsConfig', { slot: slotKey, config: ADS_CONFIG[slotKey] });
+  hideLoading();
+  if (res.success) {
+    showToast('☁️ Iklan disimpan ke database!','success');
+  } else {
+    showToast('⚠️ Gagal simpan ke DB: ' + (res.error||''), 'warning');
+  }
+}
+
+function resetAdsSlot(slotKey) {
+  ADS_CONFIG[slotKey] = JSON.parse(JSON.stringify(ADS_DEFAULT[slotKey]));
+  try { localStorage.setItem('gonceng_v12_ads', JSON.stringify(ADS_CONFIG)); } catch(e) {}
+  renderAllAds();
+  document.getElementById('ads-editor-overlay')?.remove();
+  showToast('🔄 Iklan di-reset ke default');
+}
+
+
+/* ================================================================
+   SPLASH INTERSTITIAL v12
+   Konten: dari GAS (getPromoConfig) → slot 'splash_interstitial'
+   Iklan 20%: HANYA via HTML manual (tidak dari GAS/DB/admin)
+   Auto-lanjut: 5 detik
+================================================================ */
+let siTimer = null, siProgress = 0;
+const SI_DURATION = 5000; // 5 detik
+
+function loadSplashInterstitial() {
+  // Progress bar langsung jalan — tidak tunggu GAS
+  startSiProgress();
+  // Load konten GAS di background (non-blocking)
+  // Jika GAS lambat/gagal, fallback default tetap tampil
+  apiCall('getPromoConfig', {}).then(res => {
+    if (!res || !res.success || !res.promo) return;
+    const si = res.promo.find(p => p.slot === 'splash_interstitial');
+    if (!si) return;
+    if (si.aktif === false || String(si.aktif).toUpperCase() === 'FALSE') return;
+    const el = id => document.getElementById(id);
+    // Update konten jika elemen masih ada (belum pindah screen)
+    if (!document.getElementById('screen-splash-interstitial')?.classList.contains('active')) return;
+    if (si.ikon        && el('si-icon'))  el('si-icon').textContent = si.ikon;
+    if (si.judul_banner && el('si-title')) {
+      el('si-title').innerHTML = si.judul_banner
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/\*(.*?)\*/g,'<em>$1</em>');
+    }
+    if (si.subjudul    && el('si-desc'))  el('si-desc').textContent  = si.subjudul;
+    if (si.badge_label && el('si-badge')) el('si-badge').textContent = '🏫 ' + si.badge_label;
+    if (si.background_css) {
+      const mc = el('si-main-content');
+      if (mc) mc.style.background = si.background_css;
+    }
+    if (si.url_klik) {
+      const mc = el('si-main-content');
+      if (mc) { mc.style.cursor = 'pointer'; mc.onclick = () => window.open(si.url_klik, '_blank'); }
+    }
+  }).catch(() => {}); // Gagal load GAS = pakai default, tidak crash
+}
+
+function startSiProgress() {
+  // Reset state setiap kali dipanggil
+  clearInterval(siTimer);
+  siProgress = 0;
+  const bar     = document.getElementById('si-progress-bar');
+  const btnText = document.getElementById('si-btn-text');
+  if (bar) bar.style.width = '0%';
+  let remaining = Math.ceil(SI_DURATION / 1000);
+  if (btnText) btnText.textContent = 'Lanjut (' + remaining + 's) →';
+  siTimer = setInterval(() => {
+    siProgress += (100 / (SI_DURATION / 100));
+    if (bar) bar.style.width = Math.min(siProgress, 100) + '%';
+    remaining = Math.max(0, Math.ceil((SI_DURATION - (siProgress / 100 * SI_DURATION)) / 1000));
+    if (btnText) btnText.textContent = remaining > 0 ? 'Lanjut (' + remaining + 's) →' : 'Masuk / Daftar →';
+    if (siProgress >= 100) {
+      clearInterval(siTimer);
+      goToAuth();
+    }
+  }, 100);
+}
+
+function goToAuth() {
+  clearInterval(siTimer);
+  siProgress = 0;
+  _autoLoginDone = true; // Hentikan background auto-login
+  goTo('screen-auth');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // ── Splash screen SELALU pindah setelah 2.2 detik ──────────────
+  // TIDAK menunggu network/GAS/apapun.
+  // Auto-login berjalan PARALEL di background.
+  // ───────────────────────────────────────────────────────────────
+  setTimeout(() => {
+    initApp();
+  }, 2200);
+});
+
+// Flag agar auto-login background tidak navigasi dua kali
+let _autoLoginDone = false;
+
+async function initApp() {
+  // ── LANGKAH 1: Pindah screen DULU (tidak tunggu network) ───────
+  let hasOnboarded = false;
+  try { hasOnboarded = !!localStorage.getItem('gonceng_v12_onboarded'); } catch(e){}
+
+  if (!hasOnboarded) {
+    goTo('screen-onboard');
+  } else {
+    goTo('screen-splash-interstitial');
+    loadSplashInterstitial();
+  }
+
+  // ── LANGKAH 2: Cek token lokal (sinkron, tanpa network) ────────
+  let token = null, loginTime = null;
+  try {
+    token     = localStorage.getItem('gonceng_v12_session');
+    loginTime = localStorage.getItem('gonceng_v12_login_time');
+  } catch(e){ return; }
+
+  if (!token || token.length < 10) return;
+
+  // Token ada tapi sudah > 3 jam → hapus, tidak perlu auto-login
+  if (loginTime && (Date.now() - parseInt(loginTime)) > 3 * 60 * 60 * 1000) {
+    try {
+      localStorage.removeItem('gonceng_v12_session');
+      localStorage.removeItem('gonceng_v12_login_time');
+    } catch(e){}
+    return;
+  }
+
+  // ── LANGKAH 3: Auto-login ke server (background, non-blocking) ─
+  // Jalan setelah screen sudah pindah — tidak memblokir UI
+  try {
+    showLoading('Memeriksa sesi...');
+    const res = await apiCall('validateSession', { session_token: token });
+    hideLoading();
+
+    if (_autoLoginDone) return; // Sudah login dari jalur lain
+    if (res && res.success && res.user) {
+      _autoLoginDone = true;
+      loginSuccess(res.user, token);
+    } else {
+      // Session tidak valid — bersihkan
+      try {
+        localStorage.removeItem('gonceng_v12_session');
+        localStorage.removeItem('gonceng_v12_login_time');
+      } catch(e){}
+    }
+  } catch(e) {
+    hideLoading();
+    console.warn('[initApp] auto-login gagal:', e.message);
+    // Tidak crash — user tetap di screen onboard/interstitial
+  }
+}
+</script>
+
+<!-- ╔══════════════════════════════════════════════════════════════╗
+     ║          PANDUAN INTEGRASI — GONCENG v12                   ║
+     ║  Baca seluruh komentar ini sebelum deploy ke production    ║
+     ╚══════════════════════════════════════════════════════════════╝
+
+═══════════════════════════════════════════════════════════════════
+  A. GOOGLE SIGN-IN / SIGN-UP
+═══════════════════════════════════════════════════════════════════
+
+  LANGKAH 1 — Pasang script di <head> (sebelum </head>):
+  ───────────────────────────────────────────────────────
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  LANGKAH 2 — Daftarkan di Google Cloud Console:
+  ───────────────────────────────────────────────────────
+  https://console.cloud.google.com
+  → APIs & Services → Credentials → Create OAuth 2.0 Client ID
+  → Application type: Web application
+  → Authorized JavaScript origins:
+       https://gonceng-v10.vercel.app
+       https://m182gr.github.io
+       http://localhost (untuk development)
+  → Copy CLIENT_ID yang muncul
+
+  LANGKAH 3 — Cari fungsi loginWithGoogle() di JS dan GANTI dengan:
+  ───────────────────────────────────────────────────────
+  function loginWithGoogle() {
+    google.accounts.id.initialize({
+      client_id: '563392434783-1gek7c0lbpdnhca5n68medo5v5lvrkrr.apps.googleusercontent.com',
+      callback: async (response) => {
+        // Decode JWT — ambil data user dari Google
+        const payload = JSON.parse(atob(response.credential.split('.')[1]));
+        await handleGoogleCredential({
+          google_sub:     payload.sub,       // ID unik Google
+          google_email:   payload.email,     // Email Google
+          google_name:    payload.name,      // Nama lengkap
+          google_picture: payload.picture,   // URL foto profil
+        });
+      },
+      auto_select: false,
+      cancel_on_tap_outside: true,
+    });
+    google.accounts.id.prompt((notification) => {
+      if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+        // Fallback: render tombol Google jika prompt tidak muncul
+        google.accounts.id.renderButton(
+          document.getElementById('google-btn-container') || document.createElement('div'),
+          { theme: 'outline', size: 'large', width: '100%' }
+        );
+      }
+    });
+  }
+
+═══════════════════════════════════════════════════════════════════
+  B. GOOGLE ADSENSE — BANNER BERANDA (10vh ≈ 60-80px mobile)
+═══════════════════════════════════════════════════════════════════
+
+  Ukuran banner beranda (--ads-height = 10vh):
+  ┌─────────────────┬──────────────────┬─────────┐
+  │ Device          │ Tinggi layar     │ 10vh    │
+  ├─────────────────┼──────────────────┼─────────┤
+  │ HP kecil        │ 600px            │ ~60px   │
+  │ HP standar      │ 720px            │ ~72px   │
+  │ HP besar        │ 844px            │ ~84px   │
+  │ Tablet          │ 1024px           │ ~102px  │
+  │ Desktop         │ 900px            │ ~90px   │
+  └─────────────────┴──────────────────┴─────────┘
+  Format AdSense yang cocok: "auto" / "fluid" / "horizontal"
+
+  CARA PASANG di banner beranda penumpang (#ads-home-content):
+  ───────────────────────────────────────────────────────
+  1. Daftar AdSense: https://adsense.google.com
+  2. Setelah disetujui, buat unit iklan → "Banner" → "Responsive"
+  3. Ganti <div class="ads-placeholder"> di ads-home-content dengan:
+
+     <ins class="adsbygoogle"
+          style="display:block;width:100%;height:100%;"
+          data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
+          data-ad-slot="XXXXXXXXXX"
+          data-ad-format="auto"
+          data-full-width-responsive="true"></ins>
+     <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+
+  4. Tambahkan di <head>:
+     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXX" crossorigin="anonymous"></script>
+
+═══════════════════════════════════════════════════════════════════
+  C. SLOT IKLAN 20% — SCREEN SPLASH INTERSTITIAL (#si-ads-slot)
+═══════════════════════════════════════════════════════════════════
+
+  ⚠️ SLOT INI HANYA BISA DIUBAH MANUAL DI SINI (tidak dari DB/admin)
+  Slot ini tampil di layar splash sebelum login.
+
+  Ukuran slot interstitial (--si-ads-slot = 20vh):
+  ┌─────────────────┬──────────────────┬─────────┐
+  │ Device          │ Tinggi layar     │ 20vh    │
+  ├─────────────────┼──────────────────┼─────────┤
+  │ HP kecil        │ 600px            │ ~120px  │
+  │ HP standar      │ 720px            │ ~144px  │
+  │ HP besar        │ 844px            │ ~169px  │
+  │ Tablet          │ 1024px           │ ~205px  │
+  │ Desktop         │ 900px            │ ~180px  │
+  └─────────────────┴──────────────────┴─────────┘
+  Format AdSense yang cocok: "rectangle" (300x250) / "auto"
+
+  OPSI 1 — AdSense di slot interstitial:
+  ───────────────────────────────────────────────────────
+  Cari <div class="si-ads-placeholder"> dan GANTI dengan:
+
+  <ins class="adsbygoogle"
+       style="display:block;width:100%;height:100%;min-height:120px;"
+       data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
+       data-ad-slot="XXXXXXXXXX"
+       data-ad-format="auto"
+       data-full-width-responsive="true"></ins>
+  <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+
+  OPSI 2 — Banner Gambar di slot interstitial:
+  ───────────────────────────────────────────────────────
+  Cari <div class="si-ads-placeholder"> dan GANTI dengan:
+
+  <a href="https://URL_TUJUAN" target="_blank" style="display:block;width:100%;height:100%;">
+    <img src="https://URL_GAMBAR_BANNER.jpg"
+         style="width:100%;height:100%;object-fit:cover;border-radius:12px;"
+         alt="Iklan">
+  </a>
+
+  OPSI 3 — AdMob (WebView Android via Capacitor):
+  ───────────────────────────────────────────────────────
+  // Pasang Capacitor AdMob: npm install @capacitor-community/admob
+  // Lalu panggil di initApp():
+  import { AdMob, BannerAdSize, BannerAdPosition } from '@capacitor-community/admob';
+  await AdMob.showBanner({
+    adId: 'ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX',
+    adSize: BannerAdSize.ADAPTIVE_BANNER,
+    position: BannerAdPosition.TOP_CENTER,
+    margin: 0,
+  });
+
+═══════════════════════════════════════════════════════════════════
+  D. BANNER PROMOSI TEKS (dari DB/admin — BISA diedit)
+═══════════════════════════════════════════════════════════════════
+
+  Banner beranda penumpang, driver, dan promo space (10vh) diisi
+  dari Google Sheets → sheet promo_config & ads_config.
+  Edit kolom di sheet → Jalankan action setPromoConfig via GAS
+  → App reload otomatis ambil data terbaru.
+
+  Ukuran pixel per tipe banner (10vh):
+  • Teks banner:     otomatis menyesuaikan, min-height 60px
+  • Gambar banner:   disarankan 320x60px (mobile) / 728x90px (desktop)
+  • AdSense banner:  gunakan format "horizontal" atau "auto responsive"
+
+============================================================ -->
+</body>
+</html>
