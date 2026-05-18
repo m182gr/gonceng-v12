@@ -14,9 +14,7 @@
 
 <style>
 /* ============================================================
-   🟢 CSS — VARIABEL GLOBAL (CSS Custom Properties)
-   Ubah nilai di sini untuk mengubah tampilan seluruh aplikasi.
-   Cukup edit di satu tempat, berlaku di mana saja.
+   CSS VARIABLES & ROOT
 ============================================================ */
 :root {
   --primary: #FF6B2C;
@@ -57,9 +55,7 @@
 }
 
 /* ============================================================
-   🟢 CSS — RESET & BASE
-   Menghapus style default browser agar tampilan konsisten
-   di semua perangkat (HP, tablet, PC).
+   RESET & BASE
 ============================================================ */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html, body {
@@ -76,9 +72,7 @@ input, select, textarea { font-family: var(--font-main); outline: none; border: 
 a { text-decoration: none; color: inherit; }
 
 /* ============================================================
-   🟢 CSS — ANIMASI
-   Definisi @keyframes untuk animasi seperti fadeUp, spin, dll.
-   Dipakai dengan: animation: namaAnimasi durasi easing;
+   ANIMATIONS
 ============================================================ */
 @keyframes fadeUp { from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)} }
 @keyframes fadeIn { from{opacity:0}to{opacity:1} }
@@ -1530,62 +1524,36 @@ input[type="number"].form-input { -moz-appearance:textfield; }
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
 
-<!--
-================================================================================
-GONCENG v12 -- PANDUAN WARNA KOMENTAR
-(Konvensi warna editor kode: VS Code, Sublime Text, buku pemrograman)
-
-[HITAM]      HTML      <div>, <button>, <input> -- Struktur halaman
-[HIJAU]      CSS       /* ... */ -- Styling & tampilan (warna, ukuran, layout)
-[BIRU/MIRING] JS       // komentar -- Logika & fungsi JavaScript
-[MERAH]      GANTI!    Isian wajib diganti: URL GAS, ID Spreadsheet, Client ID
-[ABU-ABU]    Keterangan Penjelasan teknis cara kerja kode
-[HIJAU MUDA] Non-coding Identitas & catatan versi (aman dihapus, tidak pengaruhi fungsi)
-
-FILE TERKAIT:
-  gonceng-v12.html   = Aplikasi utama (file ini)
-  gonceng-v12.gs     = Backend Google Apps Script
-  gonceng_db_v12-1   = Database Google Spreadsheet
-================================================================================
--->
 <script>
 /* ================================================================
-   GONCENG v12 -- Tersinkron dengan gonceng_db_v12-1.xlsx
-   Auth  : Email/Password (SHA-256) + Google OAuth (GIS)
-   Sekolah: SMAN 1 Widodaren, Kec. Widodaren, Kab. Ngawi
-   File  : gonceng-v12.html + gonceng-v12.gs
+   GONCENG v12 — Tersinkron dengan gonceng_db_v12.xlsx
+   Auth: Email/Password + Google OAuth (TANPA OTP WA)
+   Sekolah: SMAN 1 Widodaren, Ngawi
+   Koordinat: -7.379897553058829, 111.2126637940821
 ================================================================ */
 
-// == ISIAN WAJIB -- Ganti sebelum deploy! ==
+// ── KONFIGURASI ──────────────────────────────────────────────
+// ▼ URL Google Apps Script (sudah dikonfigurasi) ▼
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxUwFVBmqMxrUztcwr50HYUaBhsh48GDbZhsenFHK-FzQUG7vO1Q6Nhk480ElZlvJM5XA/exec';
 
-// [GANTI] GAS_URL — URL deploy Google Apps Script kamu
-//    Cara dapat: script.google.com → Deploy → Manage Deployments → copy URL
-//    Format   : https://script.google.com/macros/s/XXXX.../exec
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbzp5oXxSfoa2Pt-W1bRcAbAQrg1KG1Eurxgd9Ov3f4oOy__-NnXJXm9mztzDVjXv0VM/exec'; // * GANTI dengan URL deploy kamu
+// ── Koordinat SMAN 1 Widodaren (v12) ────────────────────────
+const SEKOLAH_LAT = -7.379897553058829;
+const SEKOLAH_LNG = 111.2126637940821;
+const SEKOLAH_NAMA = 'SMAN 1 Widodaren';
 
-// [GANTI] Koordinat Sekolah — ambil dari sheet "sekolah" kolom latitude/longitude
-//    Sheet DB: gonceng_db_v12-1 → sheet: sekolah → baris SCH-001
-const SEKOLAH_LAT  = -7.379897553058829;  // [GANTI] latitude SMAN 1 Widodaren
-const SEKOLAH_LNG  = 111.2126637940821;   // [GANTI] longitude SMAN 1 Widodaren
-const SEKOLAH_NAMA = 'SMAN 1 Widodaren';  // [GANTI] nama_sekolah di sheet sekolah
-
-// [JS] TARIF — Nilai default di sini dipakai sebelum data dari GAS tersedia
-//   Nilai aktual diambil dari sheet tarif_config (DB) via apiCall('getTarifConfig')
-//   Kolom DB: config_key → config_value (sheet: tarif_config)
+// ── Tarif default (di-load dari GAS) ────────────────────────
 let TARIF = {
-  per_km:             500,  // [DB] tarif_config.tarif_per_km
-  ekspedisi:         1000,  // [DB] tarif_config.tarif_ekspedisi (2× reguler)
-  minimum:           1000,  // [DB] tarif_config.tarif_minimum
-  cash_bulat:         500,  // [DB] tarif_config.cash_bulat_per
-  admin_fee_pct:        5,  // [DB] tarif_config.admin_fee_pct (%)
-  deviasi_default_km:   1,  // [DB] tarif_config.deviasi_default_km
-  max_radius_match:   0.5,  // [DB] tarif_config.max_radius_match
-  alarm_admin_hari:     7,  // [DB] tarif_config.alarm_admin_hari (7=mingguan/30=bulanan)
+  per_km:           500,   // Rp 500/km siswa
+  ekspedisi:        1000,  // Rp 1000/km mode custom/ekspedisi (2x)
+  minimum:          1000,
+  cash_bulat:       500,
+  admin_fee_pct:    5,
+  deviasi_default_km: 1,
+  max_radius_match: 0.5,
+  alarm_admin_hari: 7,
 };
 
-// [JS] APP STATE — Data sementara yang hidup di memori selama app berjalan
-//   Tidak tersimpan permanen; saat reload halaman, state direset.
-//   Session user (login) disimpan di localStorage browser.
+// ── APP STATE ────────────────────────────────────────────────
 let state = {
   currentScreen: 'screen-splash',
   screenHistory: [],
@@ -1615,16 +1583,16 @@ const onboardSlides = [
 ];
 
 /* ================================================================
-   🔵 JS — apiCall(action, data)
-   Fungsi utama komunikasi HTML ↔ Google Apps Script (GAS)
-   Cara kerja:
-   1. HTML encode JSON payload ke URL parameter
-   2. Kirim GET request ke GAS_URL
-   3. GAS (file .gs) proses action, baca/tulis Spreadsheet
-   4. GAS return JSON → HTML parse dan gunakan
-   Daftar action: lihat sheet gas_actions di spreadsheet DB
-   atau baca file gonceng-v12.gs
+   API CALL — Sinkron ke Google Apps Script → Google Sheets
 ================================================================ */
+
+// [FIX v12] sha256() — hash password sebelum dikirim ke server
+// Pakai Web Crypto API bawaan browser, tidak butuh library eksternal
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
 async function apiCall(action, data = {}) {
   if (!GAS_URL || GAS_URL.length < 30) {
     console.error('[GAS] GAS_URL belum dikonfigurasi. Isi const GAS_URL dengan URL deploy GAS kamu.');
@@ -1635,17 +1603,16 @@ async function apiCall(action, data = {}) {
     const payload = { action, ...data };
     if (state.sessionToken) payload._session = state.sessionToken;
 
-    const encoded = encodeURIComponent(JSON.stringify(payload));
-    const url = GAS_URL + '?payload=' + encoded;
-
-    // Timeout 15 detik — agar tidak stuck jika GAS lambat
+    // [FIX v12] GET+querystring → POST+body agar GAS baca di doPost(e.postData.contents)
+    // Tidak set Content-Type → kirim sebagai text/plain → tidak trigger CORS preflight
     const controller = new AbortController();
     const timeoutId  = setTimeout(() => controller.abort(), 15000);
 
-    const res = await fetch(url, {
-      method: 'GET',
+    const res = await fetch(GAS_URL, {
+      method: 'POST',
       redirect: 'follow',
       signal: controller.signal,
+      body: JSON.stringify(payload),
     });
     clearTimeout(timeoutId);
 
@@ -1811,19 +1778,15 @@ function toggleEye(inputId, btn) {
   else { inp.type = 'password'; btn.textContent = '👁️'; }
 }
 
-// JS -- doLogin() — Login dengan email + password
-//   GAS action: loginPassword
-//   Password di-hash SHA-256 di sisi client (tidak kirim plain text)
-//   Setelah sukses: session token disimpan di localStorage
-//   ** PENGARUH PERUBAHAN: Jika field "email" atau "password_hash"
-//   di sheet users diubah strukturnya, fungsi ini perlu disesuaikan.
 async function doLogin() {
   const identifier = document.getElementById('login-identifier').value.trim();
   const password   = document.getElementById('login-password').value;
   if (!identifier || !password) { showToast('❌ Isi email/username dan password','error'); return; }
 
   showLoading('Masuk...');
-  const res = await apiCall('loginPassword', { email: identifier, password });
+  // [FIX v12] Hash SHA-256 sebelum kirim — jangan kirim plain text
+  const pwHash = await sha256(password);
+  const res = await apiCall('loginPassword', { email: identifier, password: pwHash });
   hideLoading();
 
   if (res.success && res.user) {
@@ -1833,14 +1796,6 @@ async function doLogin() {
   }
 }
 
-// JS -- submitRegister() — Daftar akun baru
-//   GAS action: register
-//   Data dikirim: nama_lengkap, nis_nisn, sekolah_id, gender, email,
-//                 password (hash), no_wa, role, home_lat, home_lng
-//   Kolom DB tujuan: sheet users (semua field di atas)
-//   ** PERLU TAMBAHKAN: Pilihan daftar sebagai driver (toggle role)
-//   ** PENGARUH PERUBAHAN: Jika kolom sheet users bertambah,
-//   tambahkan juga di sini dan di GAS function register()
 async function submitRegister() {
   const nama_lengkap = document.getElementById('reg-name').value.trim();
   const nis_nisn     = document.getElementById('reg-nis').value.trim();
@@ -1861,8 +1816,10 @@ async function submitRegister() {
   if (!sekolah_id) { showToast('❌ Pilih sekolah','error'); return; }
 
   showLoading('Mendaftarkan akun...');
+  // [FIX v12] Hash SHA-256 sebelum kirim
+  const pwHash = await sha256(password);
   const res = await apiCall('register', {
-    nama_lengkap, nis_nisn, sekolah_id, gender, email, password,
+    nama_lengkap, nis_nisn, sekolah_id, gender, email, password: pwHash,
     no_wa: normalizeWA(no_wa), role,
     home_lat: home_lat||'', home_lng: home_lng||'',
     sekolah_lat_custom: sch_lat, sekolah_lng_custom: sch_lng,
@@ -2809,7 +2766,6 @@ function renderAdSlot(containerId, cfg, placeholderId) {
     try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch(e) {}
 
   } else {
-    // Default: type 'text'
     const bg    = cfg.bg    || 'linear-gradient(135deg,var(--primary),var(--primary-dark))';
     const color = cfg.color || '#ffffff';
     container.innerHTML =
@@ -3009,6 +2965,74 @@ function goToAuth() {
   goTo('screen-auth');
 }
 
+
+// ── GOOGLE LOGIN ─────────────────────────────────────────────
+// [FIX v12] Fungsi loginWithGoogle() ditambahkan ke JS aktif.
+// Sebelumnya hanya ada di komentar HTML (dokumentasi), sehingga
+// tombol "Masuk dengan Google" memanggil fungsi yang tidak ada.
+//
+// CARA AKTIFKAN GOOGLE LOGIN:
+//   1. Buka: console.cloud.google.com
+//   2. APIs & Services → Credentials → Create OAuth 2.0 Client ID
+//   3. Application type: Web application
+//   4. Authorized JavaScript origins: tambahkan URL Vercel kamu
+//      Contoh: https://gonceng-v12.vercel.app
+//   5. Ganti nilai GOOGLE_CLIENT_ID di bawah
+//
+const GOOGLE_CLIENT_ID = '563392434783-1gek7c0lbpdnhca5n68medo5v5lvrkrr.apps.googleusercontent.com'; // 🔴 GANTI INI
+
+function loginWithGoogle() {
+  // Cek library Google sudah load
+  if (typeof google === 'undefined' || !google.accounts || !google.accounts.id) {
+    showToast('Google Sign-In belum siap. Refresh dan coba lagi.', 'error');
+    console.error('[Google] Tambahkan script src accounts.google.com/gsi/client di <head>');
+    return;
+  }
+  // Cek client ID sudah diisi
+  if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.startsWith('GANTI')) {
+    showToast('Google Client ID belum diisi admin.', 'error');
+    console.error('[Google] Ganti nilai GOOGLE_CLIENT_ID di baris const GOOGLE_CLIENT_ID');
+    return;
+  }
+
+  google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID,
+    callback: async (response) => {
+      try {
+        // Decode JWT → ambil data profil dari Google
+        const parts = response.credential.split('.');
+        const payload = JSON.parse(atob(parts[1].replace(/-/g,'+').replace(/_/g,'/')));
+        await handleGoogleCredential({
+          google_sub:     payload.sub,
+          google_email:   payload.email,
+          google_name:    payload.name,
+          google_picture: payload.picture || '',
+        });
+      } catch(err) {
+        console.error('[Google JWT decode]', err);
+        showToast('Gagal membaca data Google. Coba lagi.', 'error');
+      }
+    },
+    auto_select: false,
+    cancel_on_tap_outside: true,
+    use_fedcm_for_prompt: false,
+  });
+
+  google.accounts.id.prompt((notification) => {
+    if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+      // One Tap tidak bisa tampil → render tombol Google resmi sebagai fallback
+      const container = document.getElementById('google-btn-container');
+      if (container) {
+        container.innerHTML = '';
+        google.accounts.id.renderButton(container, {
+          theme: 'outline', size: 'large',
+          width: Math.min(container.offsetWidth || 320, 400),
+        });
+      }
+    }
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   // ── Splash screen SELALU pindah setelah 2.2 detik ──────────────
   // TIDAK menunggu network/GAS/apapun.
@@ -3097,7 +3121,7 @@ async function initApp() {
   → APIs & Services → Credentials → Create OAuth 2.0 Client ID
   → Application type: Web application
   → Authorized JavaScript origins:
-       https://gonceng-v10.vercel.app
+       https://gonceng-v12.vercel.app
        https://m182gr.github.io
        http://localhost (untuk development)
   → Copy CLIENT_ID yang muncul
@@ -3106,7 +3130,7 @@ async function initApp() {
   ───────────────────────────────────────────────────────
   function loginWithGoogle() {
     google.accounts.id.initialize({
-      client_id: '563392434783-1gek7c0lbpdnhca5n68medo5v5lvrkrr.apps.googleusercontent.com',
+      client_id: 'PASTE_CLIENT_ID_KAMU_DI_SINI.apps.googleusercontent.com',
       callback: async (response) => {
         // Decode JWT — ambil data user dari Google
         const payload = JSON.parse(atob(response.credential.split('.')[1]));
