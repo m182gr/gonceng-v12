@@ -2618,7 +2618,7 @@ async function cancelTransaction() {
   goTo('screen-home');
 }
 
-// Ganti driver lain (v11) — kembali ke daftar driver
+// Ganti driver lain (v12) — kembali ke daftar driver
 function changeDriver() {
   const note = document.getElementById('cancel-note')?.value.trim();
   if (note) showToast('📝 Catatan disimpan: ' + note);
@@ -2996,7 +2996,7 @@ function loginWithGoogle() {
   }
 
   google.accounts.id.initialize({
-    client_id: GOOGLE_CLIENT_ID,
+    client_id: '563392434783-1gek7c0lbpdnhca5n68medo5v5lvrkrr.apps.googleusercontent.com',
     callback: async (response) => {
       try {
         // Decode JWT → ambil data profil dari Google
